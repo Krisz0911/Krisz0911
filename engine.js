@@ -1,5 +1,5 @@
 // ============================================
-// GARDENGUARD AI v8.3 - FULL ENGINE
+// GARDENGUARD AI v9.0 - FULL ENGINE
 // Időjárás, Globál növények, Kártevő keresés, Naptár
 // ============================================
 
@@ -169,7 +169,8 @@ async function initApp() {
     if (!STATE.currentSessionId) createNewSession();
     renderGlobalPlants();
     renderGlobalPests();
-    console.log('✅ Engine.js v8.3 betöltve');
+    renderJournalEntries();
+    console.log('✅ Engine.js v9.0 betöltve');
 }
 
 // ============================================
@@ -379,6 +380,43 @@ function updateDailyLimitDisplay() { const el = document.getElementById('daily-l
 function toggleLoginModal(show) { document.getElementById('login-modal')?.classList.toggle('hidden', !show); }
 function toggleRegisterModal(show) { document.getElementById('register-modal')?.classList.toggle('hidden', !show); }
 
+// Alias függvények a HTML kompatibilitáshoz
+function openLoginModal() { toggleLoginModal(true); }
+function closeLoginModal() { toggleLoginModal(false); }
+function openRegisterModal() { toggleRegisterModal(true); }
+function closeRegisterModal() { toggleRegisterModal(false); }
+
+// Gemini képelemzés
+async function analyzeWithGemini() {
+    if (!currentImageBase64) {
+        showErrorToast('Először tölts fel egy képet!');
+        return;
+    }
+
+    document.getElementById('welcome-screen')?.remove();
+    appendMessageToDOM('user', 'Elemezd ezt a képet!', currentImageBase64);
+
+    const imgData = currentImageBase64;
+    clearImage();
+    showTypingIndicator();
+
+    try {
+        const response = await apiCall('/chat', 'POST', {
+            message: 'Elemezd részletesen ezt a növényképet! Azonosítsd a növényt, állapotát, és adj tanácsokat.',
+            image_data: imgData,
+            model: STATE.currentModel,
+            sessionId: STATE.currentSessionId
+        });
+        removeTypingIndicator();
+        appendMessageToDOM('ai', response.reply);
+        incrementDailyUsage();
+        showSuccessToast('Elemzés kész! 🔬');
+    } catch (err) {
+        removeTypingIndicator();
+        appendMessageToDOM('ai', 'Hiba történt az elemzés során: ' + err.message);
+    }
+}
+
 async function handleLogin(e) {
     e.preventDefault();
     try {
@@ -472,6 +510,25 @@ function initGoogleSignIn() {
     } else {
         console.log('⏳ Google Sign-In SDK még nem töltődött be, újrapróbálkozás...');
         setTimeout(initGoogleSignIn, 500);
+    }
+}
+
+// Google bejelentkezés trigger
+function loginWithGoogle() {
+    if (typeof google !== 'undefined' && google.accounts) {
+        google.accounts.id.prompt((notification) => {
+            if (notification.isNotDisplayed()) {
+                console.log('Google prompt nem jelenik meg:', notification.getNotDisplayedReason());
+                // Fallback: redirect alapú auth
+                const clientId = '134856868204-qq7nht1v6auoma85au2i6bn8e5gpcvs9.apps.googleusercontent.com';
+                const redirectUri = encodeURIComponent(window.location.origin + '/app.html');
+                const scope = encodeURIComponent('email profile');
+                window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=token&scope=${scope}`;
+            }
+        });
+    } else {
+        showErrorToast('Google bejelentkezés nem elérhető. Próbáld újra!');
+        setTimeout(initGoogleSignIn, 1000);
     }
 }
 
@@ -866,6 +923,111 @@ async function saveProfile(event) {
 }
 
 // ============================================
+// NAPLÓ (JOURNAL) KEZELÉS
+// ============================================
+let journalEntries = JSON.parse(localStorage.getItem('journalEntries') || '[]');
+let currentJournalPhoto = null;
+let selectedJournalMood = 'happy';
+
+function openJournalModal() {
+    document.getElementById('journal-title').value = '';
+    document.getElementById('journal-content').value = '';
+    document.getElementById('journal-plant').value = '';
+    document.getElementById('journal-photo-preview').classList.add('hidden');
+    currentJournalPhoto = null;
+    selectedJournalMood = 'happy';
+    document.querySelectorAll('.mood-btn').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.mood === 'happy');
+        btn.classList.toggle('ring-2', btn.dataset.mood === 'happy');
+        btn.classList.toggle('ring-brand-primary', btn.dataset.mood === 'happy');
+    });
+    document.getElementById('journal-modal')?.classList.remove('hidden');
+}
+
+function closeJournalModal() { document.getElementById('journal-modal')?.classList.add('hidden'); }
+
+function selectMood(btn) {
+    selectedJournalMood = btn.dataset.mood;
+    document.querySelectorAll('.mood-btn').forEach(b => {
+        b.classList.remove('selected', 'ring-2', 'ring-brand-primary');
+    });
+    btn.classList.add('selected', 'ring-2', 'ring-brand-primary');
+}
+
+function handleJournalPhotoUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = function() {
+        currentJournalPhoto = reader.result;
+        const preview = document.getElementById('journal-photo-preview');
+        preview.src = currentJournalPhoto;
+        preview.classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+}
+
+function saveJournalEntry(e) {
+    e.preventDefault();
+    const entry = {
+        id: 'journal_' + Date.now(),
+        title: document.getElementById('journal-title').value.trim(),
+        content: document.getElementById('journal-content').value.trim(),
+        plantId: document.getElementById('journal-plant').value,
+        mood: selectedJournalMood,
+        photo: currentJournalPhoto,
+        createdAt: Date.now()
+    };
+    journalEntries.unshift(entry);
+    localStorage.setItem('journalEntries', JSON.stringify(journalEntries));
+    renderJournalEntries();
+    closeJournalModal();
+    showSuccessToast('Bejegyzés mentve! 📓');
+}
+
+function renderJournalEntries() {
+    const list = document.getElementById('journal-list');
+    const empty = document.getElementById('journal-empty');
+    if (!list) return;
+
+    if (journalEntries.length === 0) {
+        list.innerHTML = '';
+        empty?.classList.remove('hidden');
+        return;
+    }
+
+    empty?.classList.add('hidden');
+    const moodEmojis = { sad: '😢', neutral: '😐', happy: '😊', excited: '🤩' };
+
+    list.innerHTML = journalEntries.map(entry => {
+        const plant = STATE.plants.find(p => p.id == entry.plantId);
+        const date = new Date(entry.createdAt).toLocaleDateString('hu-HU', { year: 'numeric', month: 'short', day: 'numeric' });
+        return `
+            <div class="bg-white dark:bg-dark-surface border border-slate-100 dark:border-slate-700 rounded-2xl p-4 mb-3">
+                <div class="flex items-start justify-between mb-2">
+                    <div>
+                        <h3 class="font-bold">${entry.title}</h3>
+                        <p class="text-xs text-slate-400">${date} ${moodEmojis[entry.mood] || ''}</p>
+                    </div>
+                    <button onclick="deleteJournalEntry('${entry.id}')" class="text-slate-400 hover:text-red-500"><i class="ph ph-trash text-sm"></i></button>
+                </div>
+                ${entry.photo ? `<img src="${entry.photo}" class="w-full h-32 object-cover rounded-xl mb-2">` : ''}
+                ${entry.content ? `<p class="text-sm text-slate-600 dark:text-slate-300">${entry.content}</p>` : ''}
+                ${plant ? `<p class="text-xs text-brand-dark mt-2">🌱 ${plant.name}</p>` : ''}
+            </div>
+        `;
+    }).join('');
+}
+
+function deleteJournalEntry(id) {
+    if (!confirm('Törlöd a bejegyzést?')) return;
+    journalEntries = journalEntries.filter(e => e.id !== id);
+    localStorage.setItem('journalEntries', JSON.stringify(journalEntries));
+    renderJournalEntries();
+    showSuccessToast('Bejegyzés törölve');
+}
+
+// ============================================
 // MODALS
 // ============================================
 function openSettingsModal() { toggleMobileSidebar(false); document.getElementById('settings-modal')?.classList.remove('hidden'); }
@@ -954,11 +1116,17 @@ function showErrorToast(message) { const toast = document.createElement('div'); 
 // ============================================
 // GLOBÁLIS EXPORT
 // ============================================
+window.STATE = STATE;
 window.toggleTheme = toggleTheme;
 window.toggleMobileSidebar = toggleMobileSidebar;
 window.selectModel = selectModel;
 window.toggleLoginModal = toggleLoginModal;
 window.toggleRegisterModal = toggleRegisterModal;
+window.openLoginModal = openLoginModal;
+window.closeLoginModal = closeLoginModal;
+window.openRegisterModal = openRegisterModal;
+window.closeRegisterModal = closeRegisterModal;
+window.analyzeWithGemini = analyzeWithGemini;
 window.handleLogin = handleLogin;
 window.handleRegister = handleRegister;
 window.logout = logout;
@@ -1008,6 +1176,12 @@ window.openUpgradeModal = openUpgradeModal;
 window.closeUpgradeModal = closeUpgradeModal;
 window.openPrivacyModal = openPrivacyModal;
 window.closePrivacyModal = closePrivacyModal;
+window.openJournalModal = openJournalModal;
+window.closeJournalModal = closeJournalModal;
+window.selectMood = selectMood;
+window.handleJournalPhotoUpload = handleJournalPhotoUpload;
+window.saveJournalEntry = saveJournalEntry;
+window.deleteJournalEntry = deleteJournalEntry;
 window.toggleAIToolsMenu = toggleAIToolsMenu;
 window.openFutureVisionModal = openFutureVisionModal;
 window.closeFutureVisionModal = closeFutureVisionModal;
@@ -1026,5 +1200,6 @@ window.handleSoilImageUpload = handleSoilImageUpload;
 window.analyzeSoil = analyzeSoil;
 window.handleGoogleCredentialResponse = handleGoogleCredentialResponse;
 window.initGoogleSignIn = initGoogleSignIn;
+window.loginWithGoogle = loginWithGoogle;
 
-console.log('🌱 GardenGuard v8.3 Engine loaded!');
+console.log('🌱 GardenGuard v9.0 Engine loaded!');
