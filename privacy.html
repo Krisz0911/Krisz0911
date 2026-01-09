@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adatvédelmi Szabályzat - GardenGuard AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+                    colors: { brand: { primary: '#10b981' } }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased font-sans">
+
+    <!-- NAVIGÁCIÓ -->
+    <nav class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-100 px-6 py-4">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <a href="index.html" class="flex items-center gap-2 group">
+                <div class="bg-brand-primary p-2 rounded-xl text-white">
+                    <i class="ph-fill ph-plant text-xl"></i>
+                </div>
+                <span class="font-bold text-lg text-slate-800">GARDEN<span class="text-brand-primary">GUARD</span></span>
+            </a>
+            <a href="index.html" class="text-brand-primary font-semibold hover:underline flex items-center gap-1">
+                <i class="ph ph-arrow-left"></i>
+                Vissza
+            </a>
+        </div>
+    </nav>
+
+    <!-- TARTALOM -->
+    <main class="py-16 px-6">
+        <div class="max-w-4xl mx-auto bg-white rounded-3xl p-8 md:p-12 shadow-lg border border-slate-100">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-2">Adatvédelmi Szabályzat</h1>
+            <p class="text-slate-500 mb-8">Utolsó frissítés: 2025. január</p>
+            
+            <div class="prose prose-slate max-w-none space-y-8">
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-info text-brand-primary"></i>
+                        1. Bevezetés
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        A GardenGuard AI (a továbbiakban: "Szolgáltatás", "mi", "minket") elkötelezett az Ön személyes adatainak védelme mellett. 
+                        Ez az adatvédelmi szabályzat ismerteti, hogyan gyűjtjük, használjuk és védjük az Ön adatait a szolgáltatásunk használata során.
+                    </p>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-database text-brand-primary"></i>
+                        2. Gyűjtött Adatok
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed mb-4">Az alábbi adatokat gyűjthetjük:</p>
+                    <ul class="list-disc pl-6 space-y-2 text-slate-600">
+                        <li><strong>Regisztrációs adatok:</strong> E-mail cím, név, jelszó (titkosított formában)</li>
+                        <li><strong>Profiladatok:</strong> Megjelenített név, profilkép</li>
+                        <li><strong>Használati adatok:</strong> Chat beszélgetések, feltöltött növényképek, emlékeztetők</li>
+                        <li><strong>Technikai adatok:</strong> IP-cím, böngésző típusa, eszköz információk</li>
+                        <li><strong>Sütik:</strong> A weboldal működéséhez szükséges sütik</li>
+                    </ul>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-target text-brand-primary"></i>
+                        3. Adatfelhasználás Célja
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed mb-4">Az adatokat az alábbi célokra használjuk:</p>
+                    <ul class="list-disc pl-6 space-y-2 text-slate-600">
+                        <li>A szolgáltatás biztosítása és működtetése</li>
+                        <li>Személyre szabott AI válaszok generálása</li>
+                        <li>Emlékeztetők küldése</li>
+                        <li>A szolgáltatás fejlesztése és hibajavítás</li>
+                        <li>Ügyfélszolgálati támogatás</li>
+                    </ul>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-shield-check text-brand-primary"></i>
+                        4. Adatbiztonság
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        Az Ön adatait biztonságosan tároljuk. A jelszavakat titkosított (bcrypt hash) formában tároljuk. 
+                        Az adatátvitel HTTPS protokollon keresztül történik. Rendszeresen frissítjük biztonsági intézkedéseinket.
+                    </p>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-share-network text-brand-primary"></i>
+                        5. Adatmegosztás
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed mb-4">
+                        Az Ön személyes adatait <strong>nem adjuk el</strong> harmadik feleknek. Adatokat csak az alábbi esetekben oszthatunk meg:
+                    </p>
+                    <ul class="list-disc pl-6 space-y-2 text-slate-600">
+                        <li><strong>AI szolgáltatók:</strong> Az AI válaszok generálásához használjuk a Groq API-t (anonimizált formában)</li>
+                        <li><strong>Jogi kötelezettség:</strong> Ha jogszabály kötelez minket az adatok kiadására</li>
+                        <li><strong>Az Ön beleegyezésével:</strong> Ha kifejezetten hozzájárul</li>
+                    </ul>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-cookie text-brand-primary"></i>
+                        6. Sütik (Cookies)
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed mb-4">
+                        A weboldalunk sütiket használ a működéshez és a felhasználói élmény javításához:
+                    </p>
+                    <ul class="list-disc pl-6 space-y-2 text-slate-600">
+                        <li><strong>Szükséges sütik:</strong> Bejelentkezési állapot, munkamenet kezelés</li>
+                        <li><strong>Funkcionális sütik:</strong> Témaválasztás (sötét/világos mód), nyelvi beállítások</li>
+                        <li><strong>Analitikai sütik:</strong> Használati statisztikák (opcionális)</li>
+                    </ul>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-user-circle text-brand-primary"></i>
+                        7. Az Ön Jogai
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed mb-4">A GDPR alapján az alábbi jogok illetik meg:</p>
+                    <ul class="list-disc pl-6 space-y-2 text-slate-600">
+                        <li><strong>Hozzáférés joga:</strong> Kérheti az Önről tárolt adatok másolatát</li>
+                        <li><strong>Helyesbítés joga:</strong> Kérheti hibás adatok javítását</li>
+                        <li><strong>Törlés joga:</strong> Kérheti adatai törlését ("elfeledtetéshez való jog")</li>
+                        <li><strong>Adathordozhatóság:</strong> Kérheti adatai exportálását</li>
+                        <li><strong>Tiltakozás joga:</strong> Tiltakozhat az adatkezelés ellen</li>
+                    </ul>
+                    <p class="text-slate-600 leading-relaxed mt-4">
+                        Jogai gyakorlásához kérjük, lépjen kapcsolatba velünk az <a href="mailto:info@gardenguard.hu" class="text-brand-primary hover:underline">info@gardenguard.hu</a> címen.
+                    </p>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-clock text-brand-primary"></i>
+                        8. Adatmegőrzés
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        Adatait addig őrizzük meg, amíg a fiókja aktív, vagy amíg a szolgáltatás nyújtásához szükséges. 
+                        Fiók törlése esetén az adatokat 30 napon belül véglegesen töröljük, kivéve, ha jogszabály eltérő megőrzési időt ír elő.
+                    </p>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-baby text-brand-primary"></i>
+                        9. Gyermekek Adatai
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        A szolgáltatásunk nem 16 év alatti gyermekeknek szól. Tudatosan nem gyűjtünk adatokat 16 év alatti személyektől. 
+                        Ha tudomásunkra jut, hogy ilyen adatokat tároltunk, azokat haladéktalanul töröljük.
+                    </p>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-pencil-simple text-brand-primary"></i>
+                        10. Szabályzat Módosítása
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        Fenntartjuk a jogot ezen adatvédelmi szabályzat módosítására. Jelentős változások esetén 
+                        értesítést küldünk e-mailben vagy a weboldalon keresztül. A módosított szabályzat a közzététel napjától érvényes.
+                    </p>
+                </section>
+                
+                <section>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="ph-fill ph-envelope text-brand-primary"></i>
+                        11. Kapcsolat
+                    </h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        Adatvédelmi kérdéseivel forduljon hozzánk:
+                    </p>
+                    <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                        <p class="text-slate-700"><strong>GardenGuard AI</strong></p>
+                        <p class="text-slate-600">E-mail: <a href="mailto:info@gardenguard.hu" class="text-brand-primary hover:underline">info@gardenguard.hu</a></p>
+                    </div>
+                </section>
+                
+            </div>
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-slate-900 text-slate-400 py-8 text-center text-sm">
+        <p>© 2025 GardenGuard AI. Minden jog fenntartva.</p>
+        <div class="flex justify-center gap-4 mt-4">
+            <a href="index.html" class="hover:text-white transition">Főoldal</a>
+            <a href="terms.html" class="hover:text-white transition">Felhasználási Feltételek</a>
+            <a href="cookies.html" class="hover:text-white transition">Cookie Szabályzat</a>
+        </div>
+    </footer>
+
+</body>
+</html>

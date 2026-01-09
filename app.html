@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="hu" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>GardenGuard AI</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#6ee7b7">
+    <meta name="description" content="AI-alapú növénygondozási asszisztens - kérdezz bármit a növényeidről!">
+    <meta name="application-name" content="GardenGuard">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GardenGuard">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="msapplication-TileColor" content="#0f172a">
+    <meta name="msapplication-tap-highlight" content="no">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json">
+    
+    <!-- Favicon & Icons -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-96.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-72.png">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/icons/icon-152.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/icons/icon-192.png">
+    
+    <!-- Splash Screens for iOS -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="apple-touch-startup-image" href="/icons/icon-512.png">
+    
+    <!-- Scripts & Styles -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] }, colors: { brand: { primary: '#6ee7b7', hover: '#a7f3d0', dark: '#34d399', muted: 'rgba(110, 231, 183, 0.15)' }, surface: { light: '#f8fafc', dark: '#0f172a' }, card: { light: '#ffffff', dark: '#1e293b' }, input: { light: '#e2e8f0', dark: '#334155' } } } }
+        }
+    </script>
+    <style>
+        * { box-sizing: border-box; }
+        body { height: 100dvh; overflow: hidden; background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%); }
+        html.dark body { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dark .custom-scroll::-webkit-scrollbar-thumb { background: #475569; }
+        .markdown-body p { margin-bottom: 0.75em; line-height: 1.7; }
+        .markdown-body strong { font-weight: 600; color: #34d399; }
+        .tab-content { display: none; }
+        .tab-content.active { display: flex; }
+        .nav-item.active { color: #6ee7b7; }
+        .sidebar-overlay { opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+        .sidebar-overlay.active { opacity: 1; pointer-events: auto; }
+        .sidebar-panel { transform: translateX(-100%); transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+        .sidebar-panel.active { transform: translateX(0); }
+        .model-option.selected { border-color: #6ee7b7 !important; background: rgba(110, 231, 183, 0.1); }
+        .animate-slide-up { animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+        .safe-top { padding-top: env(safe-area-inset-top); }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+        .chat-input-wrapper { background: rgba(226, 232, 240, 0.6); backdrop-filter: blur(8px); border-radius: 24px; }
+        .dark .chat-input-wrapper { background: rgba(51, 65, 85, 0.6); }
+        .chat-input-wrapper:focus-within { box-shadow: 0 0 0 2px rgba(110, 231, 183, 0.3); }
+        .toast-container { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+        .toast { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 16px; font-size: 14px; font-weight: 500; box-shadow: 0 10px 40px rgba(0,0,0,0.2); pointer-events: auto; animation: toastIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .toast.success { background: linear-gradient(135deg, rgba(16, 185, 129, 0.95), rgba(52, 211, 153, 0.95)); color: white; }
+        .toast.error { background: linear-gradient(135deg, rgba(239, 68, 68, 0.95), rgba(248, 113, 113, 0.95)); color: white; }
+        .toast.warning { background: linear-gradient(135deg, rgba(245, 158, 11, 0.95), rgba(251, 191, 36, 0.95)); color: #1e293b; }
+        .toast.info { background: linear-gradient(135deg, rgba(59, 130, 246, 0.95), rgba(96, 165, 250, 0.95)); color: white; }
+        .toast.exit { animation: toastOut 0.3s forwards; }
+        @keyframes toastIn { from { opacity: 0; transform: translateY(20px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes toastOut { to { opacity: 0; transform: translateY(-20px); } }
+        .glow-border { position: relative; overflow: hidden; }
+        .glow-border::before { content: ''; position: absolute; inset: -2px; border-radius: inherit; padding: 2px; background: conic-gradient(from 0deg, transparent, #6ee7b7 60deg, #34d399 120deg, transparent 180deg); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; animation: glowRotate 3s linear infinite; }
+        @keyframes glowRotate { to { transform: rotate(360deg); } }
+        .pest-card.insect { border-left: 3px solid #f59e0b; }
+        .pest-card.fungus { border-left: 3px solid #8b5cf6; }
+        .pest-card.deficiency { border-left: 3px solid #ef4444; }
+        .pest-card.environmental { border-left: 3px solid #3b82f6; }
+        .ai-tools-menu { position: absolute; bottom: 100%; left: 0; margin-bottom: 8px; background: white; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); opacity: 0; transform: translateY(10px); pointer-events: none; transition: all 0.2s; min-width: 240px; z-index: 100; }
+        .dark .ai-tools-menu { background: #1e293b; }
+        .ai-tools-menu.active { opacity: 1; transform: translateY(0); pointer-events: auto; }
+        .ai-tool-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; transition: background 0.15s; }
+        .ai-tool-item:hover { background: rgba(110, 231, 183, 0.1); }
+        .gemini-loader { width: 40px; height: 40px; border: 3px solid rgba(110, 231, 183, 0.2); border-top-color: #6ee7b7; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .future-timeline { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; }
+        .future-card { flex-shrink: 0; width: 70px; text-align: center; padding: 12px 8px; background: rgba(110, 231, 183, 0.1); border-radius: 12px; cursor: pointer; transition: all 0.2s; }
+        .future-card.active { background: rgba(110, 231, 183, 0.3); transform: scale(1.05); }
+        .mood-btn { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; transition: all 0.2s; }
+        .mood-btn:hover { transform: scale(1.1); }
+        .mood-btn.selected { transform: scale(1.2); }
+        .ai-avatar-btn { width: 60px; height: 60px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 28px; cursor: pointer; transition: all 0.2s; }
+        .ai-avatar-btn:hover { transform: scale(1.05); }
+    </style>
+</head>
+<body class="text-slate-700 dark:text-slate-200 antialiased">
+    <div id="toast-container" class="toast-container"></div>
+    <div id="sidebar-overlay" class="sidebar-overlay fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50" onclick="toggleSidebar(false)"></div>
+    
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar-panel fixed left-0 top-0 bottom-0 w-[280px] bg-card-light dark:bg-card-dark z-50 flex flex-col shadow-2xl safe-top">
+        <div class="p-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-700">
+            <div class="flex items-center gap-2"><div class="w-9 h-9 rounded-xl bg-brand-muted flex items-center justify-center"><i class="ph ph-plant text-xl text-brand-dark"></i></div><span class="font-semibold">GardenGuard</span><span class="text-[10px] text-slate-400">v9.0</span></div>
+            <button onclick="toggleSidebar(false)" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400"><i class="ph ph-x text-lg"></i></button>
+        </div>
+        <div id="sidebar-user" class="p-4 border-b border-slate-100 dark:border-slate-700"></div>
+        <div class="p-4 border-b border-slate-100 dark:border-slate-700">
+            <p class="text-[11px] font-medium text-slate-400 uppercase mb-3">AI Modell</p>
+            <div class="space-y-2">
+                <button onclick="selectModel('virag')" class="model-option w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 dark:border-slate-600" data-model="virag"><div class="w-9 h-9 rounded-lg bg-pink-50 dark:bg-pink-900/20 flex items-center justify-center"><i class="ph ph-flower-lotus text-lg text-pink-400"></i></div><div class="text-left flex-grow"><p class="font-medium text-sm">Virág</p><p class="text-[11px] text-slate-400">Gyors válaszok</p></div><span class="text-[10px] px-2 py-0.5 bg-slate-100 dark:bg-slate-700 rounded-full">Free</span></button>
+                <button onclick="selectModel('fa')" class="model-option w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 dark:border-slate-600" data-model="fa"><div class="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center"><i class="ph ph-tree text-lg text-emerald-500"></i></div><div class="text-left flex-grow"><p class="font-medium text-sm">Fa</p><p class="text-[11px] text-slate-400">Részletes elemzés</p></div><span class="text-[10px] px-2 py-0.5 bg-amber-100 rounded-full text-amber-600">Pro</span></button>
+            </div>
+        </div>
+        <div class="p-4"><button onclick="createNewSession(); toggleSidebar(false);" class="w-full flex items-center justify-center gap-2 bg-brand-primary hover:bg-brand-hover text-slate-800 py-2.5 rounded-xl font-medium text-sm"><i class="ph ph-plus text-lg"></i>Új beszélgetés</button></div>
+        <div class="flex-grow overflow-y-auto custom-scroll px-3"><p class="px-2 text-[11px] font-medium text-slate-400 uppercase mb-2">Előzmények</p><div id="session-list" class="space-y-1 pb-4"></div></div>
+        <div class="p-3 border-t border-slate-100 dark:border-slate-700 space-y-1">
+            <!-- PWA Telepítés gomb -->
+            <button id="sidebar-install-btn" onclick="installApp()" class="hidden w-full flex items-center gap-3 p-2.5 rounded-xl bg-gradient-to-r from-brand-primary/20 to-emerald-400/20 hover:from-brand-primary/30 hover:to-emerald-400/30 text-brand-dark text-sm font-medium">
+                <i class="ph ph-download-simple text-lg"></i>App telepítése
+            </button>
+            <button onclick="toggleSidebar(false); switchTab('stats');" class="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-500 text-sm"><i class="ph ph-user-circle text-lg"></i>Profilom</button>
+            <button onclick="openSettingsModal()" class="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-500 text-sm"><i class="ph ph-gear-six text-lg"></i>Beállítások</button>
+        </div>
+    </aside>
+
+    <div class="flex flex-col h-full">
+        <!-- HEADER -->
+        <header class="h-14 bg-card-light/80 dark:bg-card-dark/80 backdrop-blur-lg border-b border-slate-200/50 dark:border-slate-700/50 flex items-center justify-between px-3 z-40 safe-top">
+            <div class="flex items-center gap-2">
+                <button onclick="toggleSidebar(true)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500"><i class="ph ph-list text-xl"></i></button>
+                <div class="flex items-center gap-2"><div class="w-8 h-8 rounded-lg bg-brand-muted flex items-center justify-center"><i class="ph ph-plant text-lg text-brand-dark"></i></div><div class="hidden sm:block"><span class="font-semibold text-sm">GardenGuard</span></div></div>
+            </div>
+            <div class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100/80 dark:bg-slate-700/50 rounded-full"><i class="ph ph-flower-lotus text-sm text-pink-400" id="header-model-icon"></i><span class="text-xs font-medium" id="header-model-name">Virág</span></div>
+            <div class="flex items-center gap-1">
+                <!-- PWA Install gomb -->
+                <button id="install-app-btn" onclick="installApp()" class="hidden p-2 rounded-xl bg-brand-muted hover:bg-brand-primary/30 text-brand-dark" title="App telepítése">
+                    <i class="ph ph-download-simple text-lg"></i>
+                </button>
+                <div class="hidden items-center gap-1 px-2 py-1 bg-amber-100 dark:bg-amber-900/30 rounded-full"><i class="ph-fill ph-star text-amber-500 text-xs"></i><span id="header-xp" class="text-xs font-semibold text-amber-700 dark:text-amber-400">0</span></div>
+                <button onclick="toggleTheme()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500"><i class="ph ph-moon text-lg dark:hidden"></i><i class="ph ph-sun text-lg hidden dark:block"></i></button>
+            </div>
+        </header>
+
+        <!-- MAIN -->
+        <main class="flex-grow overflow-hidden">
+            <!-- CHAT TAB -->
+            <div id="tab-chat" class="tab-content active flex-col h-full">
+                <div class="flex-grow flex flex-col h-full">
+                    <div id="chat-stream" class="flex-grow overflow-y-auto px-4 py-6 custom-scroll"></div>
+                    <div id="image-preview-container" class="hidden px-4 pb-2">
+                        <div class="flex items-center gap-3 p-3 bg-card-light dark:bg-card-dark rounded-2xl border border-slate-100 dark:border-slate-700">
+                            <div class="relative"><img id="img-preview" class="h-16 w-auto rounded-xl shadow-md object-cover"><button onclick="clearImage()" class="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs"><i class="ph-bold ph-x"></i></button></div>
+                            <div class="flex-grow"><p class="text-sm font-medium">Kép feltöltve</p><p class="text-xs text-slate-400">Válassz műveletet</p></div>
+                            <button onclick="analyzeWithGemini()" class="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-xl text-sm font-medium"><i class="ph ph-sparkle"></i>Elemzés</button>
+                        </div>
+                    </div>
+                    <div class="p-3 safe-bottom">
+                        <div class="max-w-2xl mx-auto">
+                            <div class="chat-input-wrapper">
+                                <form onsubmit="handleChatSubmit(event)" class="flex items-end gap-1 p-1.5">
+                                    <button type="button" onclick="document.getElementById('image-upload').click()" class="p-2 text-slate-400 hover:text-brand-dark rounded-full"><i class="ph ph-camera text-xl"></i></button>
+                                    <input type="file" id="image-upload" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                                    <div class="relative">
+                                        <button type="button" onclick="toggleAIToolsMenu()" class="p-2 text-slate-400 hover:text-brand-dark rounded-full"><i class="ph ph-cube text-xl"></i></button>
+                                        <div id="ai-tools-menu" class="ai-tools-menu">
+                                            <div class="p-2 border-b border-slate-100 dark:border-slate-700"><p class="text-[11px] font-medium text-slate-400 uppercase px-2">🪄 AI Eszközök</p></div>
+                                            <div class="ai-tool-item" onclick="openFutureVisionModal()"><div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center text-xl">🔮</div><div><p class="font-medium text-sm">Jövőkép Generátor</p><p class="text-[11px] text-slate-400">1-12 hónap múlva</p></div></div>
+                                            <div class="ai-tool-item" onclick="openSoilAnalysisModal()"><div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-xl">🔬</div><div><p class="font-medium text-sm">Talaj Elemzés</p><p class="text-[11px] text-slate-400">pH, tápanyag</p></div></div>
+                                        </div>
+                                    </div>
+                                    <textarea id="chat-input" rows="1" class="flex-grow bg-transparent border-none focus:outline-none placeholder-slate-400 resize-none py-2 px-1 text-sm max-h-24" placeholder="Írj üzenetet..."></textarea>
+                                    <button type="submit" class="p-2 bg-brand-primary text-slate-700 rounded-full hover:bg-brand-hover"><i class="ph-bold ph-paper-plane-right text-lg"></i></button>
+                                </form>
+                            </div>
+                            <div class="flex items-center justify-between mt-2 px-2"><div class="flex items-center gap-2 text-[11px] text-slate-400"><span id="current-model-indicator"><i class="ph ph-flower-lotus text-pink-400"></i> Virág</span><span>•</span><span id="daily-limit-indicator">5/5</span></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PLANTS TAB -->
+            <div id="tab-plants" class="tab-content flex-col h-full overflow-y-auto custom-scroll">
+                <div class="p-4 max-w-5xl mx-auto w-full">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">🌱 Növényeim</h2><button onclick="openPlantModal()" class="flex items-center gap-2 bg-brand-primary text-slate-700 px-4 py-2 rounded-xl font-medium text-sm"><i class="ph ph-plus"></i>Új</button></div>
+                    <div id="plants-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+                    <div id="plants-empty" class="hidden flex-col items-center justify-center py-16 text-center"><div class="w-20 h-20 rounded-2xl bg-brand-muted flex items-center justify-center mb-4"><i class="ph ph-potted-plant text-4xl text-brand-dark"></i></div><h3 class="font-medium mb-2">Még nincsenek növényeid</h3><button onclick="openPlantModal()" class="text-brand-dark font-medium text-sm">+ Hozzáadás</button></div>
+                </div>
+            </div>
+
+            <!-- PESTS TAB -->
+            <div id="tab-pests" class="tab-content flex-col h-full overflow-y-auto custom-scroll">
+                <div class="p-4 max-w-5xl mx-auto w-full">
+                    <h2 class="text-lg font-semibold mb-4">🐛 Kártevők & Betegségek</h2>
+                    <!-- KERESŐ -->
+                    <div class="mb-4">
+                        <div class="flex items-center gap-2 p-3 bg-card-light dark:bg-card-dark border border-slate-100 dark:border-slate-700 rounded-xl">
+                            <i class="ph ph-magnifying-glass text-slate-400"></i>
+                            <input type="text" id="pest-search" placeholder="Keresés név, tünet, növény alapján..." class="flex-grow bg-transparent outline-none text-sm" oninput="searchPests()">
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mb-4 overflow-x-auto pb-2">
+                        <button onclick="filterPestCategory('all')" class="pest-filter-btn px-3 py-2 rounded-xl bg-brand-primary text-slate-700 text-xs font-medium whitespace-nowrap" data-category="all">🔍 Mind</button>
+                        <button onclick="filterPestCategory('insect')" class="pest-filter-btn px-3 py-2 rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-medium whitespace-nowrap" data-category="insect">🐛 Rovarok</button>
+                        <button onclick="filterPestCategory('fungus')" class="pest-filter-btn px-3 py-2 rounded-xl bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 text-xs font-medium whitespace-nowrap" data-category="fungus">🍄 Gombák</button>
+                        <button onclick="filterPestCategory('deficiency')" class="pest-filter-btn px-3 py-2 rounded-xl bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 text-xs font-medium whitespace-nowrap" data-category="deficiency">💛 Hiányok</button>
+                        <button onclick="filterPestCategory('environmental')" class="pest-filter-btn px-3 py-2 rounded-xl bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-xs font-medium whitespace-nowrap" data-category="environmental">🌡️ Környezeti</button>
+                    </div>
+                    <div id="pests-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+                </div>
+            </div>
+
+            <!-- TASKS TAB -->
+            <div id="tab-tasks" class="tab-content flex-col h-full overflow-y-auto custom-scroll">
+                <div class="p-4 max-w-3xl mx-auto w-full">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">📋 Teendők</h2><button onclick="openReminderModal()" class="flex items-center gap-2 bg-brand-primary text-slate-700 px-4 py-2 rounded-xl font-medium text-sm"><i class="ph ph-bell-ringing"></i>Új</button></div>
+                    <div class="mb-6"><h3 class="font-medium text-sm mb-3"><i class="ph ph-calendar-check text-brand-dark"></i> Mai</h3><div id="today-tasks" class="space-y-2"></div></div>
+                    <div><h3 class="font-medium text-sm text-slate-500 mb-3"><i class="ph ph-clock"></i> Közelgő</h3><div id="upcoming-tasks" class="space-y-2"></div></div>
+                    <div id="tasks-empty" class="hidden flex-col items-center justify-center py-16 text-center"><h3 class="font-medium mb-2">Nincs teendő 🎉</h3></div>
+                </div>
+            </div>
+
+            <!-- JOURNAL TAB -->
+            <div id="tab-journal" class="tab-content flex-col h-full overflow-y-auto custom-scroll">
+                <div class="p-4 max-w-3xl mx-auto w-full">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">📓 Kertészeti Napló</h2><button onclick="openJournalModal()" class="flex items-center gap-2 bg-brand-primary text-slate-700 px-4 py-2 rounded-xl font-medium text-sm"><i class="ph ph-pencil"></i>Új bejegyzés</button></div>
+                    <div id="journal-list"></div>
+                    <div id="journal-empty" class="hidden flex-col items-center justify-center py-16 text-center"><div class="w-20 h-20 rounded-2xl bg-brand-muted flex items-center justify-center mb-4"><i class="ph ph-notebook text-4xl text-brand-dark"></i></div><h3 class="font-medium mb-2">Még nincs bejegyzés</h3><p class="text-sm text-slate-400 mb-4">Írd le a kertem történéseit!</p><button onclick="openJournalModal()" class="text-brand-dark font-medium text-sm">+ Új bejegyzés</button></div>
+                </div>
+            </div>
+
+            <!-- STATS TAB -->
+            <div id="tab-stats" class="tab-content flex-col h-full overflow-y-auto custom-scroll">
+                <div class="p-4 max-w-2xl mx-auto w-full">
+                    <div id="profile-header" class="bg-gradient-to-br from-brand-primary/80 to-emerald-400/80 rounded-2xl p-5 text-slate-800 mb-5 relative"></div>
+                    <div id="stats-content"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- BOTTOM NAV -->
+        <nav class="bg-card-light/90 dark:bg-card-dark/90 backdrop-blur-lg border-t border-slate-200/50 dark:border-slate-700/50 px-2 py-2 safe-bottom">
+            <div class="max-w-md mx-auto flex justify-around">
+                <button onclick="switchTab('chat')" class="nav-item active flex flex-col items-center gap-0.5 px-3 py-1.5" data-tab="chat"><i class="ph ph-chats-circle text-xl"></i><span class="text-[10px]">Chat</span></button>
+                <button onclick="switchTab('plants')" class="nav-item flex flex-col items-center gap-0.5 px-3 py-1.5 text-slate-400" data-tab="plants"><i class="ph ph-potted-plant text-xl"></i><span class="text-[10px]">Növények</span></button>
+                <button onclick="switchTab('pests')" class="nav-item flex flex-col items-center gap-0.5 px-3 py-1.5 text-slate-400" data-tab="pests"><i class="ph ph-bug text-xl"></i><span class="text-[10px]">Kártevők</span></button>
+                <button onclick="switchTab('tasks')" class="nav-item flex flex-col items-center gap-0.5 px-3 py-1.5 text-slate-400" data-tab="tasks"><i class="ph ph-bell text-xl"></i><span class="text-[10px]">Teendők</span></button>
+                <button onclick="switchTab('journal')" class="nav-item flex flex-col items-center gap-0.5 px-3 py-1.5 text-slate-400" data-tab="journal"><i class="ph ph-notebook text-xl"></i><span class="text-[10px]">Napló</span></button>
+                <button onclick="switchTab('stats')" class="nav-item flex flex-col items-center gap-0.5 px-3 py-1.5 text-slate-400" data-tab="stats"><i class="ph ph-user text-xl"></i><span class="text-[10px]">Profil</span></button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- MODALS -->
+    <!-- Login -->
+    <div id="login-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-sm w-full shadow-2xl animate-slide-up relative">
+            <button onclick="closeLoginModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600"><i class="ph ph-x text-xl"></i></button>
+            <div class="text-center mb-6">
+                <div class="w-14 h-14 bg-brand-muted rounded-2xl flex items-center justify-center mx-auto mb-3">
+                    <i class="ph ph-plant text-2xl text-brand-dark"></i>
+                </div>
+                <h2 class="text-xl font-semibold">Üdv újra! 👋</h2>
+                <p class="text-sm text-slate-400 mt-1">Jelentkezz be a fiókodba</p>
+            </div>
+            
+            <!-- Google gomb -->
+            <button onclick="loginWithGoogle()" class="w-full flex items-center justify-center gap-3 py-3 border border-slate-200 dark:border-slate-600 rounded-xl mb-4 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
+                <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                <span class="text-sm font-medium">Google fiókkal</span>
+            </button>
+            
+            <div class="flex items-center gap-3 mb-4">
+                <div class="flex-grow h-px bg-slate-200 dark:bg-slate-600"></div>
+                <span class="text-xs text-slate-400">vagy</span>
+                <div class="flex-grow h-px bg-slate-200 dark:bg-slate-600"></div>
+            </div>
+            
+            <form onsubmit="handleLogin(event)" class="space-y-3">
+                <input type="text" id="login-email" placeholder="Email vagy felhasználónév" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none focus:ring-2 focus:ring-brand-primary/30" required>
+                <input type="password" id="login-pass" placeholder="Jelszó" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none focus:ring-2 focus:ring-brand-primary/30" required>
+                <button type="submit" class="w-full bg-brand-primary text-slate-700 font-semibold py-3 rounded-xl hover:bg-brand-hover transition">Belépés</button>
+            </form>
+            
+            <div class="mt-5 text-center">
+                <p class="text-sm text-slate-400">Még nincs fiókod?</p>
+                <button onclick="closeLoginModal(); openRegisterModal();" class="text-brand-dark font-medium text-sm">Regisztrálj ingyen →</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Register -->
+    <div id="register-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-sm w-full shadow-2xl animate-slide-up relative">
+            <button onclick="closeRegisterModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600"><i class="ph ph-x text-xl"></i></button>
+            <div class="text-center mb-5">
+                <h2 class="text-xl font-semibold">Regisztráció 🌱</h2>
+                <p class="text-sm text-slate-400 mt-1">Hozd létre ingyenes fiókodat</p>
+            </div>
+            
+            <!-- Előnyök -->
+            <div class="bg-brand-muted/50 rounded-xl p-3 mb-4 text-sm">
+                <p class="font-medium text-brand-dark mb-1">Ezeket kapod:</p>
+                <ul class="text-slate-600 dark:text-slate-300 space-y-0.5 text-xs">
+                    <li>✅ +5 extra kérdés naponta (összesen 10)</li>
+                    <li>✅ 3 képelemzés naponta</li>
+                    <li>✅ Chat előzmények mentése</li>
+                    <li>✅ Növények és emlékeztetők</li>
+                </ul>
+            </div>
+            
+            <!-- Google gomb -->
+            <button onclick="loginWithGoogle()" class="w-full flex items-center justify-center gap-3 py-3 border border-slate-200 dark:border-slate-600 rounded-xl mb-4 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
+                <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                <span class="text-sm font-medium">Google fiókkal</span>
+            </button>
+            
+            <div class="flex items-center gap-3 mb-4">
+                <div class="flex-grow h-px bg-slate-200 dark:bg-slate-600"></div>
+                <span class="text-xs text-slate-400">vagy email-lel</span>
+                <div class="flex-grow h-px bg-slate-200 dark:bg-slate-600"></div>
+            </div>
+            
+            <form onsubmit="handleRegister(event)" class="space-y-3">
+                <div>
+                    <input type="text" id="register-name" placeholder="Felhasználónév *" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none focus:ring-2 focus:ring-brand-primary/30" required minlength="3" maxlength="20">
+                    <p class="text-[10px] text-slate-400 mt-1 px-1">3-20 karakter, egyedi</p>
+                </div>
+                <input type="email" id="register-email" placeholder="Email cím *" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none focus:ring-2 focus:ring-brand-primary/30" required>
+                <div>
+                    <input type="password" id="register-pass" placeholder="Jelszó *" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none focus:ring-2 focus:ring-brand-primary/30" required minlength="8">
+                    <p class="text-[10px] text-slate-400 mt-1 px-1">Minimum 8 karakter</p>
+                </div>
+                <input type="password" id="register-pass-confirm" placeholder="Jelszó megerősítése *" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none focus:ring-2 focus:ring-brand-primary/30" required>
+                <button type="submit" class="w-full bg-brand-primary text-slate-700 font-semibold py-3 rounded-xl hover:bg-brand-hover transition">Fiók létrehozása</button>
+            </form>
+            
+            <div class="mt-4 text-center">
+                <p class="text-sm text-slate-400">Már van fiókod?</p>
+                <button onclick="closeRegisterModal(); openLoginModal();" class="text-brand-dark font-medium text-sm">Bejelentkezés →</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Profile Modal (simple) -->
+    <div id="profile-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-sm w-full shadow-2xl animate-slide-up">
+            <div class="flex items-center justify-between mb-5">
+                <h2 class="text-lg font-semibold">Profil szerkesztése</h2>
+                <button onclick="closeProfileModal()" class="text-slate-400"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <form onsubmit="saveProfile(event)" class="space-y-4">
+                <input type="text" id="profile-name" placeholder="Megjelenítési név" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none">
+                <button type="submit" class="w-full bg-brand-primary text-slate-700 font-semibold py-3 rounded-xl">Mentés</button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Upgrade Modal -->
+    <div id="upgrade-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-sm w-full shadow-2xl animate-slide-up">
+            <div class="text-center mb-5">
+                <div class="w-16 h-16 bg-gradient-to-br from-amber-400 to-orange-500 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                    <i class="ph ph-crown text-3xl text-white"></i>
+                </div>
+                <h2 class="text-xl font-semibold">Pro verzió ⭐</h2>
+                <p class="text-slate-400 text-sm mt-1">Korlátlan lehetőségek!</p>
+            </div>
+            
+            <div class="space-y-2 mb-5">
+                <div class="flex items-center gap-2 text-sm"><i class="ph ph-check-circle text-green-500"></i><span>250 kérdés naponta</span></div>
+                <div class="flex items-center gap-2 text-sm"><i class="ph ph-check-circle text-green-500"></i><span>50 képelemzés naponta</span></div>
+                <div class="flex items-center gap-2 text-sm"><i class="ph ph-check-circle text-green-500"></i><span>Fa modell (részletes válaszok)</span></div>
+                <div class="flex items-center gap-2 text-sm"><i class="ph ph-check-circle text-green-500"></i><span>Prioritás támogatás</span></div>
+            </div>
+            
+            <p class="text-center text-2xl font-bold mb-4">990 Ft<span class="text-sm font-normal text-slate-400">/hó</span></p>
+            
+            <button onclick="toast('Hamarosan elérhető!', 'info'); closeUpgradeModal();" class="w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold rounded-xl">
+                Pro vásárlása
+            </button>
+            <button onclick="closeUpgradeModal()" class="w-full py-2 text-slate-400 text-sm mt-2">Később</button>
+        </div>
+    </div>
+    
+    <!-- Settings -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-sm w-full shadow-2xl animate-slide-up"><div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">Beállítások</h2><button onclick="closeSettingsModal()" class="text-slate-400"><i class="ph ph-x text-xl"></i></button></div><div class="space-y-3"><div class="flex items-center justify-between p-3 bg-input-light dark:bg-input-dark rounded-xl"><span class="text-sm">Sötét mód</span><button onclick="toggleTheme()" class="w-11 h-6 rounded-full bg-slate-300 dark:bg-brand-primary relative"><div class="w-5 h-5 rounded-full bg-white absolute top-0.5 left-0.5 dark:left-5 transition-all shadow"></div></button></div><button onclick="logout(); closeSettingsModal();" class="w-full p-3 bg-red-50 dark:bg-red-900/20 text-red-500 rounded-xl font-medium text-sm">Kijelentkezés</button></div></div></div>
+    
+    <!-- Plant Modal -->
+    <div id="plant-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-md w-full shadow-2xl animate-slide-up"><div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">Új növény</h2><button onclick="closePlantModal()" class="text-slate-400"><i class="ph ph-x text-xl"></i></button></div><form onsubmit="savePlant(event)" class="space-y-3"><input type="hidden" id="plant-edit-id"><div class="flex justify-center mb-4"><div class="relative"><div id="plant-photo-preview" class="w-20 h-20 rounded-2xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center overflow-hidden"><i class="ph ph-potted-plant text-3xl text-slate-400"></i></div><button type="button" onclick="document.getElementById('plant-photo-input').click()" class="absolute -bottom-1 -right-1 w-7 h-7 bg-brand-primary rounded-full flex items-center justify-center"><i class="ph ph-camera text-sm"></i></button><input type="file" id="plant-photo-input" accept="image/*" class="hidden" onchange="handlePlantPhotoUpload(event)"></div></div><input type="text" id="plant-name" placeholder="Növény neve *" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none" required><input type="text" id="plant-species" placeholder="Faj (opcionális)" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none"><button type="submit" class="w-full bg-brand-primary text-slate-700 font-semibold py-3 rounded-xl">Mentés</button></form></div></div>
+    
+    <!-- Plant Detail -->
+    <div id="plant-detail-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div id="plant-detail-content" class="bg-card-light dark:bg-card-dark rounded-2xl max-w-md w-full shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto"></div></div>
+    
+    <!-- Reminder Modal -->
+    <div id="reminder-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-md w-full shadow-2xl animate-slide-up"><div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">Új emlékeztető</h2><button onclick="closeReminderModal()" class="text-slate-400"><i class="ph ph-x text-xl"></i></button></div><form onsubmit="saveReminder(event)" class="space-y-3"><select id="reminder-plant" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none" required><option value="">Növény *</option></select><select id="reminder-type" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none" required><option value="">Típus *</option><option value="water">💧 Öntözés</option><option value="fertilize">🌱 Trágyázás</option></select><select id="reminder-frequency" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none" required><option value="">Gyakoriság *</option><option value="1">Naponta</option><option value="3">3 naponta</option><option value="7">Hetente</option><option value="14">2 hetente</option></select><button type="submit" class="w-full bg-brand-primary text-slate-700 font-semibold py-3 rounded-xl">Mentés</button></form></div></div>
+    
+    <!-- Journal Modal -->
+    <div id="journal-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-md w-full shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto"><div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">📓 Új bejegyzés</h2><button onclick="closeJournalModal()" class="text-slate-400"><i class="ph ph-x text-xl"></i></button></div><form onsubmit="saveJournalEntry(event)" class="space-y-4">
+        <input type="text" id="journal-title" placeholder="Cím *" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none" required>
+        <textarea id="journal-content" placeholder="Mi történt ma a kertben?" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none h-24 resize-none"></textarea>
+        <select id="journal-plant" class="w-full p-3 bg-input-light dark:bg-input-dark rounded-xl text-sm outline-none"><option value="">Kapcsolódó növény (opcionális)</option></select>
+        <div><label class="text-xs text-slate-400 block mb-2">Hangulat</label><div class="flex gap-2 justify-center">
+            <button type="button" class="mood-btn bg-slate-100 dark:bg-slate-700" data-mood="sad" onclick="selectMood(this)">😢</button>
+            <button type="button" class="mood-btn bg-slate-100 dark:bg-slate-700" data-mood="neutral" onclick="selectMood(this)">😐</button>
+            <button type="button" class="mood-btn bg-slate-100 dark:bg-slate-700 selected ring-2 ring-brand-primary" data-mood="happy" onclick="selectMood(this)">😊</button>
+            <button type="button" class="mood-btn bg-slate-100 dark:bg-slate-700" data-mood="excited" onclick="selectMood(this)">🤩</button>
+        </div></div>
+        <div><label class="text-xs text-slate-400 block mb-2">Fotó (opcionális)</label><div class="flex items-center gap-3"><img id="journal-photo-preview" class="hidden w-16 h-16 rounded-xl object-cover"><button type="button" onclick="document.getElementById('journal-photo-input').click()" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 rounded-xl text-sm"><i class="ph ph-camera"></i> Kép</button><input type="file" id="journal-photo-input" accept="image/*" class="hidden" onchange="handleJournalPhotoUpload(event)"></div></div>
+        <button type="submit" class="w-full bg-brand-primary text-slate-700 font-semibold py-3 rounded-xl">Mentés</button>
+    </form></div></div>
+    
+    <!-- Pest Modal -->
+    <div id="pest-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div id="pest-modal-content" class="bg-card-light dark:bg-card-dark rounded-2xl max-w-lg w-full shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto"></div></div>
+    
+    <!-- Gemini Modal -->
+    <div id="gemini-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-md w-full shadow-2xl animate-slide-up"><div id="gemini-loading" class="text-center py-8"><div class="gemini-loader mx-auto mb-4"></div><p class="text-slate-500 text-sm">AI elemzés folyamatban...</p></div><div id="gemini-results" class="hidden"><div class="flex items-center justify-between mb-4"><h2 class="text-lg font-semibold">🔬 Elemzés eredménye</h2><button onclick="closeGeminiModal()" class="text-slate-400"><i class="ph ph-x text-xl"></i></button></div><div id="gemini-health-card" class="bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl p-4 text-white mb-4"><p class="text-sm opacity-80">Egészség</p><p id="gemini-health-score" class="text-3xl font-bold">--</p></div><p id="gemini-plant-name" class="font-medium mb-2">--</p><div id="gemini-recommendations" class="space-y-2"></div></div></div></div>
+    
+    <!-- Future Vision Modal -->
+    <div id="future-vision-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-lg w-full shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto"><div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">🔮 Jövőkép Generátor</h2><button onclick="closeFutureVisionModal()" class="text-slate-400"><i class="ph ph-x text-xl"></i></button></div>
+        <div id="future-upload-section"><p class="text-slate-400 text-sm mb-4">Töltsd fel a növényed fotóját!</p><div class="border-2 border-dashed border-slate-200 dark:border-slate-600 rounded-2xl p-8 text-center cursor-pointer hover:border-brand-primary" onclick="document.getElementById('future-image-input').click()"><i class="ph ph-upload text-4xl text-slate-400 mb-2"></i><p class="text-sm text-slate-500">Kattints a feltöltéshez</p></div><input type="file" id="future-image-input" accept="image/*" class="hidden" onchange="handleFutureImageUpload(event)"></div>
+        <div id="future-preview-section" class="hidden"><img id="future-current-image" class="w-full h-48 object-cover rounded-xl mb-4"><div class="future-timeline mb-4"><div class="future-card active" data-months="1" onclick="selectFutureTime(1)"><p class="text-sm font-medium">1 hó</p></div><div class="future-card" data-months="3" onclick="selectFutureTime(3)"><p class="text-sm font-medium">3 hó</p></div><div class="future-card" data-months="6" onclick="selectFutureTime(6)"><p class="text-sm font-medium">6 hó</p></div><div class="future-card" data-months="12" onclick="selectFutureTime(12)"><p class="text-sm font-medium">1 év</p></div></div><button onclick="generateFutureVision()" class="w-full py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl font-medium"><i class="ph ph-sparkle"></i> Generálás</button></div>
+        <div id="future-loading" class="hidden text-center py-8"><div class="gemini-loader mx-auto mb-4"></div><p class="text-slate-500 text-sm">Jövőkép generálása...</p></div>
+        <div id="future-result-section" class="hidden"><div class="bg-gradient-to-br from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-xl p-4 mb-4"><p id="future-time-label" class="font-medium mb-2">1 hónap múlva</p><div id="future-prediction" class="text-sm"></div></div><div class="grid grid-cols-3 gap-2 mb-4"><div class="bg-slate-100 dark:bg-slate-700 rounded-xl p-3 text-center"><p id="future-size" class="font-medium">+15%</p><p class="text-[10px] text-slate-400">Méret</p></div><div class="bg-slate-100 dark:bg-slate-700 rounded-xl p-3 text-center"><p id="future-leaves" class="font-medium">+5</p><p class="text-[10px] text-slate-400">Levél</p></div><div class="bg-slate-100 dark:bg-slate-700 rounded-xl p-3 text-center"><p id="future-flowers" class="font-medium">Igen</p><p class="text-[10px] text-slate-400">Virág</p></div></div><div id="future-tasks" class="space-y-1"></div></div>
+    </div></div>
+    
+    <!-- Soil Analysis Modal -->
+    <div id="soil-analysis-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-md w-full shadow-2xl animate-slide-up"><div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">🔬 Talaj Elemzés</h2><button onclick="closeSoilAnalysisModal()" class="text-slate-400"><i class="ph ph-x text-xl"></i></button></div><p class="text-slate-400 text-sm text-center py-8">Hamarosan elérhető!</p></div></div>
+    
+    <!-- Timelapse Modal -->
+    <div id="timelapse-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-lg w-full shadow-2xl animate-slide-up"><div class="flex items-center justify-between mb-5"><h2 class="text-lg font-semibold">📸 Time-Lapse</h2><button onclick="closeTimelapseModal()" class="text-slate-400"><i class="ph ph-x text-xl"></i></button></div><p class="text-slate-400 text-sm text-center py-8">Hamarosan elérhető!</p></div></div>
+    
+
+
+    <script src="engine.js"></script>
+    <script>
+        function toggleSidebar(show) { const s = document.getElementById('sidebar'), o = document.getElementById('sidebar-overlay'); if(show) { s?.classList.add('active'); o?.classList.add('active'); document.body.style.overflow='hidden'; } else { s?.classList.remove('active'); o?.classList.remove('active'); document.body.style.overflow=''; } }
+        window.toggleSidebar = toggleSidebar;
+        document.getElementById('chat-input')?.addEventListener('input', function() { this.style.height='auto'; this.style.height=this.scrollHeight+'px'; });
+        document.addEventListener('click', e => { if(!e.target.closest('[onclick="toggleAIToolsMenu()"]') && !e.target.closest('.ai-tools-menu')) document.getElementById('ai-tools-menu')?.classList.remove('active'); });
+        
+        // ============================================
+        // PWA - SERVICE WORKER & INSTALL
+        // ============================================
+        let deferredPrompt = null;
+        
+        // Service Worker regisztráció
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', async () => {
+                try {
+                    const registration = await navigator.serviceWorker.register('/sw.js');
+                    console.log('✅ Service Worker regisztrálva:', registration.scope);
+                    
+                    // Frissítés ellenőrzése
+                    registration.addEventListener('updatefound', () => {
+                        const newWorker = registration.installing;
+                        newWorker.addEventListener('statechange', () => {
+                            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                                // Új verzió elérhető
+                                showUpdateToast();
+                            }
+                        });
+                    });
+                } catch (error) {
+                    console.log('❌ Service Worker hiba:', error);
+                }
+            });
+        }
+        
+        // Install prompt kezelése
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            showInstallButton();
+            console.log('📱 App telepíthető!');
+        });
+        
+        // Telepítés megtörtént
+        window.addEventListener('appinstalled', () => {
+            deferredPrompt = null;
+            hideInstallButton();
+            toast('🎉 App sikeresen telepítve!', 'success');
+            console.log('✅ App telepítve!');
+        });
+        
+        // Telepítés gomb megjelenítése
+        function showInstallButton() {
+            const btn = document.getElementById('install-app-btn');
+            if (btn) btn.classList.remove('hidden');
+            
+            // Sidebar-ban is
+            const sidebarBtn = document.getElementById('sidebar-install-btn');
+            if (sidebarBtn) sidebarBtn.classList.remove('hidden');
+        }
+        
+        function hideInstallButton() {
+            document.getElementById('install-app-btn')?.classList.add('hidden');
+            document.getElementById('sidebar-install-btn')?.classList.add('hidden');
+        }
+        
+        // App telepítése
+        async function installApp() {
+            if (!deferredPrompt) {
+                // iOS esetén útmutató
+                if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+                    showIOSInstallGuide();
+                } else {
+                    toast('Már telepítve van vagy nem támogatott!', 'info');
+                }
+                return;
+            }
+            
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            
+            if (outcome === 'accepted') {
+                console.log('✅ Telepítés elfogadva');
+            } else {
+                console.log('❌ Telepítés elutasítva');
+            }
+            
+            deferredPrompt = null;
+        }
+        window.installApp = installApp;
+        
+        // iOS telepítési útmutató
+        function showIOSInstallGuide() {
+            const modal = document.createElement('div');
+            modal.id = 'ios-install-modal';
+            modal.className = 'fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="bg-card-light dark:bg-card-dark rounded-2xl p-6 max-w-sm w-full shadow-2xl animate-slide-up">
+                    <div class="text-center mb-5">
+                        <div class="w-16 h-16 bg-brand-muted rounded-2xl flex items-center justify-center mx-auto mb-3">
+                            <i class="ph ph-apple-logo text-3xl text-brand-dark"></i>
+                        </div>
+                        <h2 class="text-xl font-semibold">Telepítés iPhone-ra</h2>
+                    </div>
+                    <div class="space-y-4 mb-5">
+                        <div class="flex items-start gap-3">
+                            <span class="w-6 h-6 bg-brand-primary rounded-full flex items-center justify-center text-sm font-bold text-slate-700">1</span>
+                            <p class="text-sm">Koppints a <strong>Megosztás</strong> ikonra <i class="ph ph-share-network"></i> (alul középen)</p>
+                        </div>
+                        <div class="flex items-start gap-3">
+                            <span class="w-6 h-6 bg-brand-primary rounded-full flex items-center justify-center text-sm font-bold text-slate-700">2</span>
+                            <p class="text-sm">Görgess le és válaszd a <strong>"Főképernyőhöz adás"</strong> opciót</p>
+                        </div>
+                        <div class="flex items-start gap-3">
+                            <span class="w-6 h-6 bg-brand-primary rounded-full flex items-center justify-center text-sm font-bold text-slate-700">3</span>
+                            <p class="text-sm">Koppints a <strong>"Hozzáadás"</strong> gombra</p>
+                        </div>
+                    </div>
+                    <button onclick="document.getElementById('ios-install-modal').remove()" class="w-full py-3 bg-brand-primary text-slate-700 font-semibold rounded-xl">Értem</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        // Frissítés értesítés
+        function showUpdateToast() {
+            const toast = document.createElement('div');
+            toast.className = 'fixed bottom-20 left-4 right-4 md:left-auto md:right-4 md:w-80 bg-card-light dark:bg-card-dark border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xl z-[100] animate-slide-up';
+            toast.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-xl flex items-center justify-center">
+                        <i class="ph ph-arrow-clockwise text-xl text-blue-500"></i>
+                    </div>
+                    <div class="flex-grow">
+                        <p class="font-medium text-sm">Új verzió elérhető!</p>
+                        <p class="text-xs text-slate-400">Frissítsd az appot</p>
+                    </div>
+                    <button onclick="location.reload()" class="px-3 py-1.5 bg-brand-primary text-slate-700 rounded-lg text-xs font-medium">Frissítés</button>
+                </div>
+            `;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => toast.remove(), 10000);
+        }
+        
+        // Standalone mód ellenőrzése (már app-ként fut?)
+        function isStandalone() {
+            return window.matchMedia('(display-mode: standalone)').matches || 
+                   window.navigator.standalone || 
+                   document.referrer.includes('android-app://');
+        }
+        
+        // Ha már app módban fut, ne mutassuk a telepítés gombot
+        if (isStandalone()) {
+            console.log('📱 App módban fut');
+        }
+        
+        // Journal plant select frissítése
+        function updateJournalPlantSelect() {
+            const s = document.getElementById('journal-plant');
+            if (s && window.STATE?.plants) {
+                s.innerHTML = '<option value="">Kapcsolódó növény (opcionális)</option>' + 
+                    window.STATE.plants.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+            }
+        }
+        
+        // Override openJournalModal
+        const origOpenJournal = window.openJournalModal;
+        window.openJournalModal = function() {
+            updateJournalPlantSelect();
+            origOpenJournal?.();
+        };
+    </script>
+</body>
+</html>

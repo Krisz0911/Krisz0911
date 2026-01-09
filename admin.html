@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GardenGuard - Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+                    colors: { brand: { primary: '#10b981', hover: '#059669' } }
+                }
+            }
+        }
+    </script>
+    <style>
+        .stat-card { transition: all 0.2s ease; }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 40px -10px rgba(0,0,0,0.1); }
+        .heatmap-cell { transition: all 0.2s ease; }
+        .heatmap-cell:hover { transform: scale(1.1); }
+        .tab-btn.active { background: #10b981; color: white; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased font-sans min-h-screen">
+
+    <!-- HEADER -->
+    <header class="bg-white border-b border-slate-200 px-4 md:px-8 py-4 sticky top-0 z-40">
+        <div class="max-w-[1600px] mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-primary p-2 rounded-xl text-white">
+                    <i class="ph-fill ph-plant text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg">GardenGuard Admin</h1>
+                    <p class="text-xs text-slate-500">Részletes analitika</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <select id="date-range" onchange="changeDateRange()" class="px-4 py-2 bg-slate-100 rounded-xl text-sm font-medium border-none outline-none cursor-pointer">
+                    <option value="7">Utolsó 7 nap</option>
+                    <option value="14">Utolsó 14 nap</option>
+                    <option value="30" selected>Utolsó 30 nap</option>
+                    <option value="90">Utolsó 90 nap</option>
+                </select>
+                <button onclick="refreshStats()" class="flex items-center gap-2 px-4 py-2 bg-brand-primary text-white rounded-xl transition text-sm font-medium hover:bg-brand-hover">
+                    <i class="ph ph-arrows-clockwise"></i>
+                    Frissítés
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ADMIN LOGIN -->
+    <div id="login-section" class="max-w-md mx-auto mt-20 px-4">
+        <div class="bg-white rounded-2xl p-8 shadow-xl border border-slate-200">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i class="ph-fill ph-lock text-2xl text-slate-400"></i>
+                </div>
+                <h2 class="text-xl font-bold">Admin bejelentkezés</h2>
+            </div>
+            <form onsubmit="handleAdminLogin(event)">
+                <input type="password" id="admin-password" placeholder="Jelszó" 
+                    class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-brand-primary outline-none mb-4">
+                <button type="submit" class="w-full bg-brand-primary text-white py-3 rounded-xl font-bold hover:bg-brand-hover transition">
+                    Belépés
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD -->
+    <main id="stats-section" class="hidden max-w-[1600px] mx-auto px-4 md:px-8 py-6">
+        
+        <!-- TAB NAVIGATION -->
+        <div class="flex gap-2 mb-6 overflow-x-auto pb-2">
+            <button onclick="switchTab('overview')" class="tab-btn active px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap" data-tab="overview">
+                <i class="ph ph-chart-pie mr-1"></i> Áttekintés
+            </button>
+            <button onclick="switchTab('traffic')" class="tab-btn px-4 py-2 rounded-xl bg-white text-sm font-medium whitespace-nowrap" data-tab="traffic">
+                <i class="ph ph-traffic-signal mr-1"></i> Forgalom
+            </button>
+            <button onclick="switchTab('funnel')" class="tab-btn px-4 py-2 rounded-xl bg-white text-sm font-medium whitespace-nowrap" data-tab="funnel">
+                <i class="ph ph-funnel mr-1"></i> Konverzió
+            </button>
+            <button onclick="switchTab('chat')" class="tab-btn px-4 py-2 rounded-xl bg-white text-sm font-medium whitespace-nowrap" data-tab="chat">
+                <i class="ph ph-chat-circle mr-1"></i> Chat Widget
+            </button>
+            <button onclick="switchTab('users')" class="tab-btn px-4 py-2 rounded-xl bg-white text-sm font-medium whitespace-nowrap" data-tab="users">
+                <i class="ph ph-users mr-1"></i> Felhasználók
+            </button>
+            <button onclick="switchTab('campaigns')" class="tab-btn px-4 py-2 rounded-xl bg-white text-sm font-medium whitespace-nowrap" data-tab="campaigns">
+                <i class="ph ph-megaphone mr-1"></i> Kampányok
+            </button>
+        </div>
+
+        <!-- TAB: OVERVIEW -->
+        <div id="tab-overview" class="tab-content">
+            <!-- Fő statisztikák -->
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-6">
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
+                            <i class="ph-fill ph-users text-emerald-600 text-xl"></i>
+                        </div>
+                        <span class="text-xs px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full font-medium" id="users-change">+0%</span>
+                    </div>
+                    <p class="text-2xl font-bold" id="total-users">0</p>
+                    <p class="text-xs text-slate-500">Előregisztráltak</p>
+                </div>
+                
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center">
+                            <i class="ph-fill ph-eye text-blue-600 text-xl"></i>
+                        </div>
+                        <span class="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded-full font-medium" id="views-change">+0%</span>
+                    </div>
+                    <p class="text-2xl font-bold" id="total-views">0</p>
+                    <p class="text-xs text-slate-500">Összes látogatás</p>
+                </div>
+                
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
+                            <i class="ph-fill ph-percent text-purple-600 text-xl"></i>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-bold" id="conversion-rate">0%</p>
+                    <p class="text-xs text-slate-500">Konverziós ráta</p>
+                </div>
+                
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center">
+                            <i class="ph-fill ph-robot text-amber-600 text-xl"></i>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-bold" id="total-ai">0</p>
+                    <p class="text-xs text-slate-500">AI kérdések</p>
+                </div>
+                
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 bg-rose-100 rounded-xl flex items-center justify-center">
+                            <i class="ph-fill ph-envelope text-rose-600 text-xl"></i>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-bold" id="newsletter-rate">0%</p>
+                    <p class="text-xs text-slate-500">Hírlevél feliratkozás</p>
+                </div>
+                
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 bg-teal-100 rounded-xl flex items-center justify-center">
+                            <i class="ph-fill ph-calendar text-teal-600 text-xl"></i>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-bold" id="days-to-500">∞</p>
+                    <p class="text-xs text-slate-500">Nap az 500-ig</p>
+                </div>
+            </div>
+            
+            <!-- Grafikonok -->
+            <div class="grid lg:grid-cols-2 gap-6 mb-6">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold">Látogatások & Regisztrációk</h3>
+                        <div class="flex items-center gap-4 text-xs">
+                            <span class="flex items-center gap-1"><span class="w-3 h-3 bg-blue-500 rounded-full"></span> Látogatások</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-3 bg-emerald-500 rounded-full"></span> Regisztrációk</span>
+                        </div>
+                    </div>
+                    <canvas id="main-chart" height="200"></canvas>
+                </div>
+                
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Óránkénti aktivitás (Heatmap)</h3>
+                    <div id="heatmap-container" class="overflow-x-auto">
+                        <!-- Heatmap JS-ből -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Előrejelzés és trend -->
+            <div class="grid lg:grid-cols-3 gap-6">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">500-as cél előrehaladás</h3>
+                    <div class="relative pt-1">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-600">Előrehaladás</span>
+                            <span class="text-xs font-semibold text-brand-primary" id="goal-percent">0%</span>
+                        </div>
+                        <div class="h-4 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="goal-bar" class="h-full bg-gradient-to-r from-brand-primary to-teal-400 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2">Még <span id="remaining-spots" class="font-bold">500</span> hely van hátra</p>
+                    </div>
+                    <div class="mt-4 p-4 bg-slate-50 rounded-xl">
+                        <p class="text-sm text-slate-600">📈 Jelenlegi tempóval: <strong id="eta-date">-</strong></p>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Heti összehasonlítás</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span class="text-slate-500">Ez a hét</span>
+                                <span class="font-bold text-brand-primary" id="this-week-regs">0</span>
+                            </div>
+                            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div id="this-week-bar" class="h-full bg-brand-primary rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span class="text-slate-500">Előző hét</span>
+                                <span class="font-bold text-slate-600" id="last-week-regs">0</span>
+                            </div>
+                            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div id="last-week-bar" class="h-full bg-slate-400 rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-center">
+                        <span class="text-2xl font-bold" id="week-change-percent">+0%</span>
+                        <p class="text-xs text-slate-500">változás előző héthez képest</p>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Gyors statisztikák</h3>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                            <span class="text-sm text-slate-600">Ma</span>
+                            <span class="font-bold" id="today-regs">0</span>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                            <span class="text-sm text-slate-600">Tegnap</span>
+                            <span class="font-bold" id="yesterday-regs">0</span>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                            <span class="text-sm text-slate-600">Átlag/nap</span>
+                            <span class="font-bold" id="avg-daily-regs">0</span>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                            <span class="text-sm text-slate-600">Legjobb nap</span>
+                            <span class="font-bold" id="best-day-regs">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: TRAFFIC -->
+        <div id="tab-traffic" class="tab-content hidden">
+            <div class="grid lg:grid-cols-2 gap-6 mb-6">
+                <!-- Eszköz típusa -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Eszköz típusa</h3>
+                    <canvas id="device-chart" height="200"></canvas>
+                    <div class="grid grid-cols-3 gap-4 mt-4">
+                        <div class="text-center p-3 bg-slate-50 rounded-xl">
+                            <i class="ph ph-device-mobile text-2xl text-blue-500"></i>
+                            <p class="text-lg font-bold" id="mobile-percent">0%</p>
+                            <p class="text-xs text-slate-500">Mobil</p>
+                        </div>
+                        <div class="text-center p-3 bg-slate-50 rounded-xl">
+                            <i class="ph ph-desktop text-2xl text-purple-500"></i>
+                            <p class="text-lg font-bold" id="desktop-percent">0%</p>
+                            <p class="text-xs text-slate-500">Desktop</p>
+                        </div>
+                        <div class="text-center p-3 bg-slate-50 rounded-xl">
+                            <i class="ph ph-device-tablet text-2xl text-amber-500"></i>
+                            <p class="text-lg font-bold" id="tablet-percent">0%</p>
+                            <p class="text-xs text-slate-500">Tablet</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Forgalom forrása -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Forgalom forrása</h3>
+                    <canvas id="source-chart" height="200"></canvas>
+                </div>
+            </div>
+            
+            <div class="grid lg:grid-cols-2 gap-6">
+                <!-- Böngészők -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Böngészők</h3>
+                    <div class="space-y-3" id="browsers-list">
+                        <!-- JS-ből töltődik -->
+                    </div>
+                </div>
+                
+                <!-- Országok -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Országok</h3>
+                    <div class="space-y-3" id="countries-list">
+                        <!-- JS-ből töltődik -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: FUNNEL -->
+        <div id="tab-funnel" class="tab-content hidden">
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 mb-6">
+                <h3 class="font-bold mb-6">Konverziós tölcsér</h3>
+                <div class="max-w-2xl mx-auto">
+                    <!-- Funnel vizualizáció -->
+                    <div class="space-y-2">
+                        <div class="funnel-step">
+                            <div class="bg-blue-500 text-white p-4 rounded-t-2xl text-center" style="width: 100%">
+                                <p class="font-bold text-lg" id="funnel-pageview">0</p>
+                                <p class="text-sm opacity-80">Oldal megtekintés</p>
+                            </div>
+                        </div>
+                        <div class="funnel-step flex justify-center">
+                            <div class="bg-blue-400 text-white p-4 text-center" style="width: 80%">
+                                <p class="font-bold text-lg" id="funnel-scroll">0</p>
+                                <p class="text-sm opacity-80">Görgetés a regisztrációig</p>
+                                <p class="text-xs mt-1" id="funnel-scroll-rate">0%</p>
+                            </div>
+                        </div>
+                        <div class="funnel-step flex justify-center">
+                            <div class="bg-blue-300 text-white p-4 text-center" style="width: 60%">
+                                <p class="font-bold text-lg" id="funnel-focus">0</p>
+                                <p class="text-sm opacity-80">Form megkezdése</p>
+                                <p class="text-xs mt-1" id="funnel-focus-rate">0%</p>
+                            </div>
+                        </div>
+                        <div class="funnel-step flex justify-center">
+                            <div class="bg-emerald-500 text-white p-4 rounded-b-2xl text-center" style="width: 40%">
+                                <p class="font-bold text-lg" id="funnel-complete">0</p>
+                                <p class="text-sm opacity-80">Sikeres regisztráció</p>
+                                <p class="text-xs mt-1" id="funnel-complete-rate">0%</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="grid lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Lemorzsolódási pontok</h3>
+                    <div class="space-y-4">
+                        <div class="p-4 bg-red-50 border border-red-100 rounded-xl">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-red-700">Oldal → Görgetés</span>
+                                <span class="font-bold text-red-600" id="drop-scroll">-0%</span>
+                            </div>
+                            <div class="h-2 bg-red-100 rounded-full mt-2 overflow-hidden">
+                                <div id="drop-scroll-bar" class="h-full bg-red-400 rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="p-4 bg-amber-50 border border-amber-100 rounded-xl">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-amber-700">Görgetés → Form kezdés</span>
+                                <span class="font-bold text-amber-600" id="drop-focus">-0%</span>
+                            </div>
+                            <div class="h-2 bg-amber-100 rounded-full mt-2 overflow-hidden">
+                                <div id="drop-focus-bar" class="h-full bg-amber-400 rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="p-4 bg-orange-50 border border-orange-100 rounded-xl">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-orange-700">Form kezdés → Befejezés</span>
+                                <span class="font-bold text-orange-600" id="drop-complete">-0%</span>
+                            </div>
+                            <div class="h-2 bg-orange-100 rounded-full mt-2 overflow-hidden">
+                                <div id="drop-complete-bar" class="h-full bg-orange-400 rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Konverzió optimalizálási javaslatok</h3>
+                    <div class="space-y-3" id="suggestions-list">
+                        <!-- JS-ből töltődik -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: CHAT WIDGET -->
+        <div id="tab-chat" class="tab-content hidden">
+            <div class="grid lg:grid-cols-3 gap-6 mb-6">
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <div class="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center mb-3">
+                        <i class="ph-fill ph-cursor-click text-purple-600 text-xl"></i>
+                    </div>
+                    <p class="text-2xl font-bold" id="chat-opens">0</p>
+                    <p class="text-xs text-slate-500">Widget megnyitás</p>
+                </div>
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center mb-3">
+                        <i class="ph-fill ph-chat-circle-text text-blue-600 text-xl"></i>
+                    </div>
+                    <p class="text-2xl font-bold" id="chat-messages">0</p>
+                    <p class="text-xs text-slate-500">Összes üzenet</p>
+                </div>
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <div class="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center mb-3">
+                        <i class="ph-fill ph-user text-amber-600 text-xl"></i>
+                    </div>
+                    <p class="text-2xl font-bold" id="chat-avg">0</p>
+                    <p class="text-xs text-slate-500">Átlag üzenet/user</p>
+                </div>
+            </div>
+            
+            <div class="grid lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Legnépszerűbb témák</h3>
+                    <div class="space-y-3" id="chat-topics">
+                        <!-- JS-ből töltődik -->
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Utolsó kérdések</h3>
+                    <div class="space-y-3 max-h-80 overflow-y-auto custom-scroll" id="recent-questions">
+                        <!-- JS-ből töltődik -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: USERS -->
+        <div id="tab-users" class="tab-content hidden">
+            <div class="grid lg:grid-cols-3 gap-6 mb-6">
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <p class="text-2xl font-bold" id="new-vs-returning-new">0%</p>
+                    <p class="text-xs text-slate-500">Új látogatók</p>
+                </div>
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <p class="text-2xl font-bold" id="new-vs-returning-ret">0%</p>
+                    <p class="text-xs text-slate-500">Visszatérő látogatók</p>
+                </div>
+                <div class="stat-card bg-white rounded-2xl p-5 border border-slate-200">
+                    <p class="text-2xl font-bold" id="avg-visits-before-reg">0</p>
+                    <p class="text-xs text-slate-500">Átlag látogatás reg. előtt</p>
+                </div>
+            </div>
+            
+            <!-- Regisztráltak listája -->
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                <div class="p-6 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <h3 class="font-bold text-lg">Előregisztráltak</h3>
+                    <div class="flex gap-2">
+                        <input type="text" id="user-search" placeholder="Keresés..." oninput="filterUsers()" class="px-4 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:border-brand-primary">
+                        <button onclick="exportUsers()" class="flex items-center gap-2 px-4 py-2 bg-brand-primary text-white rounded-xl text-sm font-medium hover:bg-brand-hover transition">
+                            <i class="ph ph-download"></i> CSV
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">#</th>
+                                <th class="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Név</th>
+                                <th class="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Email</th>
+                                <th class="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Forrás</th>
+                                <th class="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Hírlevél</th>
+                                <th class="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Dátum</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <div class="p-4 border-t border-slate-200 flex items-center justify-between">
+                    <p class="text-sm text-slate-500">Összesen: <span id="users-count" class="font-bold">0</span></p>
+                    <div class="flex gap-2">
+                        <button onclick="prevPage()" id="prev-btn" class="px-3 py-1 bg-slate-100 rounded-lg text-sm disabled:opacity-50" disabled>←</button>
+                        <span id="page-info" class="px-3 py-1 text-sm">1/1</span>
+                        <button onclick="nextPage()" id="next-btn" class="px-3 py-1 bg-slate-100 rounded-lg text-sm disabled:opacity-50">→</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: CAMPAIGNS -->
+        <div id="tab-campaigns" class="tab-content hidden">
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 mb-6">
+                <h3 class="font-bold mb-4">UTM Kampányok teljesítménye</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Kampány</th>
+                                <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Forrás</th>
+                                <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Medium</th>
+                                <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Látogatók</th>
+                                <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Regisztrációk</th>
+                                <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Konverzió</th>
+                            </tr>
+                        </thead>
+                        <tbody id="campaigns-table" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="grid lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Legjobb források</h3>
+                    <canvas id="campaigns-chart" height="200"></canvas>
+                </div>
+                
+                <div class="bg-white rounded-2xl p-6 border border-slate-200">
+                    <h3 class="font-bold mb-4">Referral linkek</h3>
+                    <div class="space-y-3" id="referrals-list"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- LAST UPDATED -->
+    <div id="last-updated-bar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-full text-sm shadow-lg">
+        <i class="ph ph-clock mr-1"></i>
+        Frissítve: <span id="last-updated">-</span>
+    </div>
+
+    <script>
+        // --- CONFIG ---
+        const API_URL = 'https://www.gardenguard.hu/api';
+        const ADMIN_PASSWORD = 'gardenguard2025';
+        const GOAL = 500;
+        
+        // --- STATE ---
+        let isAuthenticated = false;
+        let currentPage = 1;
+        let pageSize = 20;
+        let allUsers = [];
+        let filteredUsers = [];
+        let charts = {};
+        let currentTab = 'overview';
+        let dateRange = 30;
+        
+        // --- LOGIN ---
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const password = document.getElementById('admin-password').value;
+            
+            if (password === ADMIN_PASSWORD) {
+                isAuthenticated = true;
+                document.getElementById('login-section').classList.add('hidden');
+                document.getElementById('stats-section').classList.remove('hidden');
+                document.getElementById('last-updated-bar').classList.remove('hidden');
+                loadStats();
+            } else {
+                alert('Hibás jelszó!');
+            }
+        }
+        
+        // --- TAB SWITCH ---
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.classList.add('bg-white');
+            });
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+            document.querySelector(`[data-tab="${tab}"]`).classList.remove('bg-white');
+        }
+        
+        // --- DATE RANGE ---
+        function changeDateRange() {
+            dateRange = parseInt(document.getElementById('date-range').value);
+            loadStats();
+        }
+        
+        // --- LOAD STATS ---
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_URL}/admin/stats?days=${dateRange}`, {
+                    headers: { 'Authorization': `Bearer ${ADMIN_PASSWORD}` }
+                });
+                
+                if (!response.ok) throw new Error('Hiba');
+                const data = await response.json();
+                
+                // Overview stats
+                document.getElementById('total-users').textContent = data.totalUsers || 0;
+                document.getElementById('total-views').textContent = formatNumber(data.totalViews || 0);
+                document.getElementById('total-ai').textContent = formatNumber(data.totalAI || 0);
+                
+                const convRate = data.totalViews > 0 ? ((data.totalUsers / data.totalViews) * 100).toFixed(1) : 0;
+                document.getElementById('conversion-rate').textContent = convRate + '%';
+                
+                const nlRate = data.totalUsers > 0 ? Math.round((data.newsletterCount / data.totalUsers) * 100) : 0;
+                document.getElementById('newsletter-rate').textContent = nlRate + '%';
+                
+                // Goal progress
+                const goalPercent = Math.min(100, (data.totalUsers / GOAL) * 100);
+                document.getElementById('goal-percent').textContent = goalPercent.toFixed(1) + '%';
+                document.getElementById('goal-bar').style.width = goalPercent + '%';
+                document.getElementById('remaining-spots').textContent = Math.max(0, GOAL - data.totalUsers);
+                
+                // ETA calculation
+                if (data.avgDailyRegs > 0) {
+                    const daysLeft = Math.ceil((GOAL - data.totalUsers) / data.avgDailyRegs);
+                    document.getElementById('days-to-500').textContent = daysLeft;
+                    const eta = new Date();
+                    eta.setDate(eta.getDate() + daysLeft);
+                    document.getElementById('eta-date').textContent = eta.toLocaleDateString('hu-HU');
+                }
+                
+                // Weekly comparison
+                document.getElementById('this-week-regs').textContent = data.thisWeekRegs || 0;
+                document.getElementById('last-week-regs').textContent = data.lastWeekRegs || 0;
+                const maxWeek = Math.max(data.thisWeekRegs || 1, data.lastWeekRegs || 1);
+                document.getElementById('this-week-bar').style.width = ((data.thisWeekRegs / maxWeek) * 100) + '%';
+                document.getElementById('last-week-bar').style.width = ((data.lastWeekRegs / maxWeek) * 100) + '%';
+                
+                const weekChange = data.lastWeekRegs > 0 ? (((data.thisWeekRegs - data.lastWeekRegs) / data.lastWeekRegs) * 100).toFixed(0) : 0;
+                document.getElementById('week-change-percent').textContent = (weekChange >= 0 ? '+' : '') + weekChange + '%';
+                document.getElementById('week-change-percent').className = `text-2xl font-bold ${weekChange >= 0 ? 'text-emerald-600' : 'text-red-600'}`;
+                
+                // Quick stats
+                document.getElementById('today-regs').textContent = data.todayRegs || 0;
+                document.getElementById('yesterday-regs').textContent = data.yesterdayRegs || 0;
+                document.getElementById('avg-daily-regs').textContent = (data.avgDailyRegs || 0).toFixed(1);
+                document.getElementById('best-day-regs').textContent = data.bestDayRegs || 0;
+                
+                // Users list
+                allUsers = data.users || [];
+                filteredUsers = [...allUsers];
+                document.getElementById('users-count').textContent = allUsers.length;
+                renderUsersTable();
+                
+                // Render charts
+                renderMainChart(data.viewsHistory || [], data.registrationsHistory || []);
+                renderHeatmap(data.hourlyData || []);
+                renderDeviceChart(data.devices || {});
+                renderSourceChart(data.sources || {});
+                renderBrowsersList(data.browsers || {});
+                renderCountriesList(data.countries || {});
+                
+                // Funnel
+                renderFunnel(data.funnel || {});
+                
+                // Chat stats
+                document.getElementById('chat-opens').textContent = data.chatOpens || 0;
+                document.getElementById('chat-messages').textContent = data.chatMessages || 0;
+                document.getElementById('chat-avg').textContent = (data.chatAvg || 0).toFixed(1);
+                renderChatTopics(data.chatTopics || []);
+                renderRecentQuestions(data.recentQuestions || []);
+                
+                // Campaigns
+                renderCampaignsTable(data.campaigns || []);
+                renderCampaignsChart(data.campaigns || []);
+                renderReferralsList(data.referrals || []);
+                
+                // New vs returning
+                document.getElementById('new-vs-returning-new').textContent = (data.newVisitorPercent || 0) + '%';
+                document.getElementById('new-vs-returning-ret').textContent = (100 - (data.newVisitorPercent || 0)) + '%';
+                document.getElementById('avg-visits-before-reg').textContent = (data.avgVisitsBeforeReg || 0).toFixed(1);
+                
+                // Last updated
+                document.getElementById('last-updated').textContent = new Date().toLocaleTimeString('hu-HU');
+                
+            } catch (err) {
+                console.error('Stats load error:', err);
+            }
+        }
+        
+        function refreshStats() { loadStats(); }
+        
+        // --- HELPER ---
+        function formatNumber(n) {
+            if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+            if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+            return n.toString();
+        }
+        
+        // --- CHARTS ---
+        function renderMainChart(views, regs) {
+            const ctx = document.getElementById('main-chart').getContext('2d');
+            if (charts.main) charts.main.destroy();
+            
+            charts.main = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: views.map(d => d.date),
+                    datasets: [
+                        {
+                            label: 'Látogatások',
+                            data: views.map(d => d.count),
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Regisztrációk',
+                            data: regs.map(d => d.count),
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { type: 'linear', display: true, position: 'left', beginAtZero: true },
+                        y1: { type: 'linear', display: true, position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } }
+                    }
+                }
+            });
+        }
+        
+        function renderHeatmap(data) {
+            const container = document.getElementById('heatmap-container');
+            const days = ['H', 'K', 'Sze', 'Cs', 'P', 'Szo', 'V'];
+            const hours = Array.from({length: 24}, (_, i) => i);
+            
+            // Generate mock data if empty
+            if (!data.length) {
+                data = [];
+                for (let d = 0; d < 7; d++) {
+                    for (let h = 0; h < 24; h++) {
+                        data.push({ day: d, hour: h, count: Math.floor(Math.random() * 50) });
+                    }
+                }
+            }
+            
+            const maxCount = Math.max(...data.map(d => d.count), 1);
+            
+            let html = '<div class="flex gap-1"><div class="w-8"></div>';
+            hours.forEach(h => {
+                if (h % 3 === 0) html += `<div class="w-6 text-[10px] text-slate-400 text-center">${h}</div>`;
+                else html += '<div class="w-6"></div>';
+            });
+            html += '</div>';
+            
+            days.forEach((day, di) => {
+                html += `<div class="flex gap-1 items-center"><div class="w-8 text-xs text-slate-500">${day}</div>`;
+                hours.forEach(h => {
+                    const item = data.find(d => d.day === di && d.hour === h) || { count: 0 };
+                    const intensity = item.count / maxCount;
+                    const color = intensity > 0.7 ? 'bg-emerald-600' : intensity > 0.4 ? 'bg-emerald-400' : intensity > 0.1 ? 'bg-emerald-200' : 'bg-slate-100';
+                    html += `<div class="heatmap-cell w-6 h-6 rounded ${color}" title="${day} ${h}:00 - ${item.count} látogató"></div>`;
+                });
+                html += '</div>';
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        function renderDeviceChart(devices) {
+            const ctx = document.getElementById('device-chart').getContext('2d');
+            if (charts.device) charts.device.destroy();
+            
+            const total = (devices.mobile || 0) + (devices.desktop || 0) + (devices.tablet || 0) || 1;
+            document.getElementById('mobile-percent').textContent = Math.round((devices.mobile || 0) / total * 100) + '%';
+            document.getElementById('desktop-percent').textContent = Math.round((devices.desktop || 0) / total * 100) + '%';
+            document.getElementById('tablet-percent').textContent = Math.round((devices.tablet || 0) / total * 100) + '%';
+            
+            charts.device = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Mobil', 'Desktop', 'Tablet'],
+                    datasets: [{
+                        data: [devices.mobile || 60, devices.desktop || 35, devices.tablet || 5],
+                        backgroundColor: ['#3b82f6', '#8b5cf6', '#f59e0b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+        
+        function renderSourceChart(sources) {
+            const ctx = document.getElementById('source-chart').getContext('2d');
+            if (charts.source) charts.source.destroy();
+            
+            const labels = Object.keys(sources).length ? Object.keys(sources) : ['Direct', 'Google', 'Facebook', 'Egyéb'];
+            const data = Object.keys(sources).length ? Object.values(sources) : [45, 30, 15, 10];
+            
+            charts.source = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+        
+        function renderBrowsersList(browsers) {
+            const container = document.getElementById('browsers-list');
+            const data = Object.keys(browsers).length ? browsers : { 'Chrome': 65, 'Safari': 20, 'Firefox': 10, 'Edge': 5 };
+            const total = Object.values(data).reduce((a, b) => a + b, 0) || 1;
+            
+            container.innerHTML = Object.entries(data).sort((a, b) => b[1] - a[1]).map(([name, count]) => `
+                <div class="flex items-center gap-3">
+                    <span class="w-20 text-sm text-slate-600">${name}</span>
+                    <div class="flex-grow h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-brand-primary rounded-full" style="width: ${(count / total * 100)}%"></div>
+                    </div>
+                    <span class="text-sm font-medium w-12 text-right">${Math.round(count / total * 100)}%</span>
+                </div>
+            `).join('');
+        }
+        
+        function renderCountriesList(countries) {
+            const container = document.getElementById('countries-list');
+            const data = Object.keys(countries).length ? countries : { '🇭🇺 Magyarország': 85, '🇷🇴 Románia': 8, '🇸🇰 Szlovákia': 4, '🇦🇹 Ausztria': 3 };
+            const total = Object.values(data).reduce((a, b) => a + b, 0) || 1;
+            
+            container.innerHTML = Object.entries(data).sort((a, b) => b[1] - a[1]).map(([name, count]) => `
+                <div class="flex items-center gap-3">
+                    <span class="w-32 text-sm text-slate-600">${name}</span>
+                    <div class="flex-grow h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-blue-500 rounded-full" style="width: ${(count / total * 100)}%"></div>
+                    </div>
+                    <span class="text-sm font-medium w-12 text-right">${Math.round(count / total * 100)}%</span>
+                </div>
+            `).join('');
+        }
+        
+        function renderFunnel(funnel) {
+            const pageview = funnel.pageview || 1000;
+            const scroll = funnel.scroll || 600;
+            const focus = funnel.focus || 300;
+            const complete = funnel.complete || 150;
+            
+            document.getElementById('funnel-pageview').textContent = pageview;
+            document.getElementById('funnel-scroll').textContent = scroll;
+            document.getElementById('funnel-focus').textContent = focus;
+            document.getElementById('funnel-complete').textContent = complete;
+            
+            document.getElementById('funnel-scroll-rate').textContent = Math.round(scroll / pageview * 100) + '%';
+            document.getElementById('funnel-focus-rate').textContent = Math.round(focus / pageview * 100) + '%';
+            document.getElementById('funnel-complete-rate').textContent = Math.round(complete / pageview * 100) + '%';
+            
+            // Drop rates
+            const dropScroll = Math.round((1 - scroll / pageview) * 100);
+            const dropFocus = Math.round((1 - focus / scroll) * 100);
+            const dropComplete = Math.round((1 - complete / focus) * 100);
+            
+            document.getElementById('drop-scroll').textContent = '-' + dropScroll + '%';
+            document.getElementById('drop-focus').textContent = '-' + dropFocus + '%';
+            document.getElementById('drop-complete').textContent = '-' + dropComplete + '%';
+            
+            document.getElementById('drop-scroll-bar').style.width = dropScroll + '%';
+            document.getElementById('drop-focus-bar').style.width = dropFocus + '%';
+            document.getElementById('drop-complete-bar').style.width = dropComplete + '%';
+            
+            // Suggestions
+            const suggestions = [];
+            if (dropScroll > 50) suggestions.push({ icon: '📜', text: 'Sokan nem görgetnek le - próbálj rövidebb hero szekciót', type: 'warning' });
+            if (dropFocus > 60) suggestions.push({ icon: '📝', text: 'A form nem vonzó elég - egyszerűsítsd vagy adj több motivációt', type: 'warning' });
+            if (dropComplete > 40) suggestions.push({ icon: '✅', text: 'Sokan abbahagyják a formot - lehet túl sok mező van?', type: 'warning' });
+            if (complete / pageview > 0.15) suggestions.push({ icon: '🎉', text: 'Kiváló konverziós ráta! Tartsd így tovább!', type: 'success' });
+            
+            document.getElementById('suggestions-list').innerHTML = suggestions.map(s => `
+                <div class="flex items-start gap-3 p-3 ${s.type === 'success' ? 'bg-emerald-50' : 'bg-amber-50'} rounded-xl">
+                    <span class="text-xl">${s.icon}</span>
+                    <p class="text-sm ${s.type === 'success' ? 'text-emerald-700' : 'text-amber-700'}">${s.text}</p>
+                </div>
+            `).join('') || '<p class="text-slate-500 text-sm">Nincs elég adat a javaslatokhoz</p>';
+        }
+        
+        function renderChatTopics(topics) {
+            const container = document.getElementById('chat-topics');
+            const data = topics.length ? topics : [
+                { topic: 'Sárguló levelek', count: 45 },
+                { topic: 'Öntözés', count: 38 },
+                { topic: 'Kártevők', count: 32 },
+                { topic: 'Növény azonosítás', count: 28 },
+                { topic: 'Trágyázás', count: 22 }
+            ];
+            const max = Math.max(...data.map(d => d.count), 1);
+            
+            container.innerHTML = data.map(t => `
+                <div class="flex items-center gap-3">
+                    <span class="w-32 text-sm text-slate-600 truncate">${t.topic}</span>
+                    <div class="flex-grow h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-purple-500 rounded-full" style="width: ${(t.count / max * 100)}%"></div>
+                    </div>
+                    <span class="text-sm font-medium w-8 text-right">${t.count}</span>
+                </div>
+            `).join('');
+        }
+        
+        function renderRecentQuestions(questions) {
+            const container = document.getElementById('recent-questions');
+            const data = questions.length ? questions : [
+                { text: 'Miért sárgulnak a paradicsom levelei?', time: '2 perce' },
+                { text: 'Milyen gyakran kell öntözni a fikuszom?', time: '15 perce' },
+                { text: 'Mi ez a fehér lepedék a leveleken?', time: '1 órája' }
+            ];
+            
+            container.innerHTML = data.map(q => `
+                <div class="p-3 bg-slate-50 rounded-xl">
+                    <p class="text-sm text-slate-700">"${q.text}"</p>
+                    <p class="text-xs text-slate-400 mt-1">${q.time}</p>
+                </div>
+            `).join('');
+        }
+        
+        function renderCampaignsTable(campaigns) {
+            const container = document.getElementById('campaigns-table');
+            const data = campaigns.length ? campaigns : [
+                { name: 'summer_launch', source: 'facebook', medium: 'cpc', visitors: 234, regs: 45 },
+                { name: 'organic', source: 'google', medium: 'organic', visitors: 567, regs: 89 },
+                { name: 'newsletter', source: 'email', medium: 'email', visitors: 123, regs: 34 }
+            ];
+            
+            container.innerHTML = data.map(c => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-medium">${c.name || '-'}</td>
+                    <td class="px-4 py-3 text-slate-600">${c.source || '-'}</td>
+                    <td class="px-4 py-3 text-slate-600">${c.medium || '-'}</td>
+                    <td class="px-4 py-3">${c.visitors}</td>
+                    <td class="px-4 py-3">${c.regs}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-1 ${c.regs / c.visitors > 0.15 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'} rounded-full text-xs font-medium">
+                            ${(c.regs / c.visitors * 100).toFixed(1)}%
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function renderCampaignsChart(campaigns) {
+            const ctx = document.getElementById('campaigns-chart').getContext('2d');
+            if (charts.campaigns) charts.campaigns.destroy();
+            
+            const data = campaigns.length ? campaigns : [
+                { source: 'Google', regs: 89 },
+                { source: 'Facebook', regs: 45 },
+                { source: 'Direct', regs: 34 },
+                { source: 'Email', regs: 28 }
+            ];
+            
+            charts.campaigns = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.source || d.name),
+                    datasets: [{
+                        label: 'Regisztrációk',
+                        data: data.map(d => d.regs),
+                        backgroundColor: '#10b981',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+        
+        function renderReferralsList(referrals) {
+            const container = document.getElementById('referrals-list');
+            const data = referrals.length ? referrals : [
+                { code: 'REF123', invites: 12, conversions: 5 },
+                { code: 'ABC456', invites: 8, conversions: 3 }
+            ];
+            
+            container.innerHTML = data.map(r => `
+                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                    <div>
+                        <p class="font-mono text-sm font-medium">${r.code}</p>
+                        <p class="text-xs text-slate-500">${r.invites} meghívás</p>
+                    </div>
+                    <span class="px-3 py-1 bg-brand-primary text-white rounded-full text-sm font-medium">${r.conversions} konverzió</span>
+                </div>
+            `).join('') || '<p class="text-slate-500 text-sm">Még nincsenek referral adatok</p>';
+        }
+        
+        // --- USERS TABLE ---
+        function renderUsersTable() {
+            const tbody = document.getElementById('users-table');
+            const start = (currentPage - 1) * pageSize;
+            const end = start + pageSize;
+            const pageUsers = filteredUsers.slice(start, end);
+            
+            tbody.innerHTML = pageUsers.map((user, idx) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-6 py-4 text-sm text-slate-500">${start + idx + 1}</td>
+                    <td class="px-6 py-4 font-medium">${user.name}</td>
+                    <td class="px-6 py-4 text-slate-600">${user.email}</td>
+                    <td class="px-6 py-4 text-sm">${user.source || 'direct'}</td>
+                    <td class="px-6 py-4">
+                        ${user.newsletter ? '<span class="px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs">Igen</span>' : '<span class="px-2 py-1 bg-slate-100 text-slate-500 rounded-full text-xs">Nem</span>'}
+                    </td>
+                    <td class="px-6 py-4 text-sm text-slate-500">${new Date(user.created_at).toLocaleDateString('hu-HU')}</td>
+                </tr>
+            `).join('');
+            
+            const totalPages = Math.ceil(filteredUsers.length / pageSize) || 1;
+            document.getElementById('page-info').textContent = `${currentPage}/${totalPages}`;
+            document.getElementById('prev-btn').disabled = currentPage === 1;
+            document.getElementById('next-btn').disabled = currentPage >= totalPages;
+        }
+        
+        function filterUsers() {
+            const search = document.getElementById('user-search').value.toLowerCase();
+            filteredUsers = allUsers.filter(u => 
+                u.name.toLowerCase().includes(search) || 
+                u.email.toLowerCase().includes(search)
+            );
+            currentPage = 1;
+            renderUsersTable();
+        }
+        
+        function prevPage() { if (currentPage > 1) { currentPage--; renderUsersTable(); } }
+        function nextPage() { if (currentPage < Math.ceil(filteredUsers.length / pageSize)) { currentPage++; renderUsersTable(); } }
+        
+        // --- EXPORT ---
+        function exportUsers() {
+            const headers = ['Név', 'Email', 'Forrás', 'Hírlevél', 'Dátum'];
+            const rows = filteredUsers.map(u => [
+                u.name, u.email, u.source || 'direct', u.newsletter ? 'Igen' : 'Nem',
+                new Date(u.created_at).toLocaleDateString('hu-HU')
+            ]);
+            
+            let csv = '\uFEFF' + headers.join(',') + '\n';
+            rows.forEach(row => { csv += row.map(cell => `"${cell}"`).join(',') + '\n'; });
+            
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `gardenguard-users-${new Date().toISOString().split('T')[0]}.csv`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

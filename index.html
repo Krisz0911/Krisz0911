@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GardenGuard AI - A Kerted Őre</title>
+    <meta name="description" content="Mesterséges intelligenciával működő növényvédelmi asszisztens. Ismerd fel a betegségeket egyetlen fotóval!">
+    
+    <!-- PWA -->
+    <meta name="theme-color" content="#6ee7b7">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GardenGuard">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            primary: '#6ee7b7',
+                            hover: '#a7f3d0',
+                            dark: '#34d399',
+                            muted: 'rgba(110, 231, 183, 0.15)'
+                        },
+                        surface: { light: '#f8fafc', dark: '#0f172a' },
+                        card: { light: '#ffffff', dark: '#1e293b' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html { scroll-behavior: smooth; }
+        body { background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%); min-height: 100vh; }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #6ee7b7 0%, #34d399 50%, #10b981 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .animate-float { animation: float 6s ease-in-out infinite; }
+        .animate-float-slow { animation: float 8s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        
+        .feature-card { transition: all 0.3s ease; }
+        .feature-card:hover { transform: translateY(-6px); box-shadow: 0 20px 40px -12px rgba(110, 231, 183, 0.25); }
+        
+        .glow-border { position: relative; overflow: hidden; }
+        .glow-border::before { content: ''; position: absolute; inset: -2px; border-radius: inherit; padding: 2px; background: conic-gradient(from 0deg, transparent, #6ee7b7 60deg, #34d399 120deg, transparent 180deg); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; animation: glowRotate 3s linear infinite; }
+        @keyframes glowRotate { to { transform: rotate(360deg); } }
+        
+        .typing-dot { animation: typing 1.4s infinite ease-in-out both; }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        
+        .chat-widget { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .chat-widget.minimized { width: 64px; height: 64px; border-radius: 50%; }
+        .chat-widget.minimized .chat-content { display: none; }
+        .chat-widget.minimized .chat-toggle-icon { display: flex; }
+        .chat-widget:not(.minimized) .chat-toggle-icon { display: none; }
+        
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        .pwa-banner { animation: slideDown 0.5s ease-out; }
+        @keyframes slideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+    </style>
+</head>
+<body class="text-slate-700 antialiased font-sans">
+
+    <!-- PWA INSTALL BANNER -->
+    <div id="pwa-install-banner" class="pwa-banner hidden fixed top-0 left-0 right-0 z-[100] bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-4 py-3">
+        <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                    <i class="ph ph-download-simple text-xl"></i>
+                </div>
+                <div>
+                    <p class="font-semibold text-sm">📱 Telepítsd az appot!</p>
+                    <p class="text-xs opacity-90">Gyorsabb, offline is működik</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="installPWA()" class="px-4 py-2 bg-white text-emerald-600 rounded-xl text-sm font-semibold hover:bg-emerald-50 transition">Telepítés</button>
+                <button onclick="dismissInstallBanner()" class="p-2 hover:bg-white/20 rounded-lg"><i class="ph ph-x text-lg"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- iOS INSTALL GUIDE -->
+    <div id="ios-install-guide" class="hidden fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-end justify-center">
+        <div class="bg-white rounded-t-3xl w-full max-w-md p-6 animate-slide-up">
+            <div class="text-center mb-5">
+                <div class="w-16 h-16 bg-brand-muted rounded-2xl flex items-center justify-center mx-auto mb-3">
+                    <i class="ph ph-device-mobile text-3xl text-brand-dark"></i>
+                </div>
+                <h2 class="text-xl font-semibold text-slate-800">Telepítés iPhone-ra</h2>
+                <p class="text-sm text-slate-400 mt-1">Safari böngészőben kövesd ezeket:</p>
+            </div>
+            <div class="space-y-4 mb-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center text-blue-500 font-bold">1</div>
+                    <div><p class="font-medium text-slate-800">Megosztás ikon</p><p class="text-sm text-slate-400">Koppints a <i class="ph ph-share-network"></i> ikonra alul</p></div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center text-blue-500 font-bold">2</div>
+                    <div><p class="font-medium text-slate-800">Főképernyőhöz adás</p><p class="text-sm text-slate-400">Görgess és válaszd ki</p></div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center text-blue-500 font-bold">3</div>
+                    <div><p class="font-medium text-slate-800">Hozzáadás</p><p class="text-sm text-slate-400">Koppints a "Hozzáadás" gombra</p></div>
+                </div>
+            </div>
+            <button onclick="closeIOSGuide()" class="w-full py-3 bg-brand-primary text-slate-700 font-semibold rounded-xl">Értem</button>
+        </div>
+    </div>
+
+    <!-- NAVIGÁCIÓ -->
+    <nav class="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-100 px-4 py-3" id="main-nav">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="w-10 h-10 rounded-xl bg-brand-muted flex items-center justify-center">
+                    <i class="ph-fill ph-plant text-xl text-brand-dark"></i>
+                </div>
+                <span class="font-bold text-lg">Garden<span class="text-brand-dark">Guard</span></span>
+            </div>
+            <div class="flex items-center gap-4">
+                <a href="#features" class="hidden md:block text-slate-500 hover:text-brand-dark font-medium text-sm transition">Funkciók</a>
+                <a href="#faq" class="hidden md:block text-slate-500 hover:text-brand-dark font-medium text-sm transition">GYIK</a>
+                <button id="nav-install-btn" onclick="showInstallOptions()" class="hidden items-center gap-2 text-slate-500 hover:text-brand-dark font-medium text-sm transition">
+                    <i class="ph ph-download-simple"></i>
+                    <span class="hidden sm:inline">Telepítés</span>
+                </button>
+                <a href="app.html" class="bg-brand-primary text-slate-700 px-5 py-2.5 rounded-xl font-semibold text-sm hover:bg-brand-hover transition shadow-lg shadow-emerald-500/20 flex items-center gap-2">
+                    <i class="ph-fill ph-sign-in"></i>
+                    Belépés
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- HERO -->
+    <header class="pt-28 pb-16 px-4">
+        <div class="max-w-6xl mx-auto">
+            <div class="grid lg:grid-cols-2 gap-12 items-center">
+                <div>
+                    <div class="inline-flex items-center gap-2 py-2 px-4 rounded-full bg-white border border-slate-200 shadow-sm mb-6">
+                        <span class="w-2 h-2 rounded-full bg-brand-dark animate-pulse"></span>
+                        <span class="text-brand-dark text-sm font-semibold">🌱 AI Növényorvos</span>
+                    </div>
+                    
+                    <h1 class="text-4xl md:text-5xl font-extrabold text-slate-800 mb-6 leading-tight">
+                        A kerted <span class="gradient-text">mesterséges intelligenciája</span>
+                    </h1>
+                    
+                    <p class="text-lg text-slate-500 mb-8 leading-relaxed">
+                        Fotózd le a növényed, és az AI másodpercek alatt megmondja mi a baj és hogyan kezeld. 
+                        <strong class="text-brand-dark">Több mint 500 betegség</strong> felismerése.
+                    </p>
+                    
+                    <div class="flex flex-col sm:flex-row gap-4 mb-8">
+                        <a href="app.html" class="bg-brand-primary text-slate-700 text-lg px-8 py-4 rounded-2xl font-bold hover:bg-brand-hover transition shadow-xl shadow-emerald-500/20 flex items-center justify-center gap-2 glow-border">
+                            <i class="ph-fill ph-rocket-launch"></i>
+                            Kipróbálom ingyen
+                        </a>
+                        <a href="#features" class="bg-white text-slate-600 border-2 border-slate-200 text-lg px-8 py-4 rounded-2xl font-bold hover:border-brand-primary hover:text-brand-dark transition flex items-center justify-center gap-2">
+                            <i class="ph-fill ph-info"></i>
+                            Tudj meg többet
+                        </a>
+                    </div>
+                    
+                    <div class="flex flex-wrap items-center gap-6 text-sm">
+                        <div class="flex items-center gap-2">
+                            <div class="flex -space-x-2">
+                                <div class="w-8 h-8 rounded-full bg-emerald-200 border-2 border-white flex items-center justify-center text-xs">👩</div>
+                                <div class="w-8 h-8 rounded-full bg-amber-200 border-2 border-white flex items-center justify-center text-xs">👨</div>
+                                <div class="w-8 h-8 rounded-full bg-pink-200 border-2 border-white flex items-center justify-center text-xs">👩</div>
+                            </div>
+                            <span class="text-slate-500"><strong class="text-brand-dark">500+</strong> felhasználó</span>
+                        </div>
+                        <div class="flex items-center gap-1 text-amber-500">
+                            <i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i>
+                            <span class="text-slate-500 ml-1">5.0 értékelés</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Phone mockup -->
+                <div class="hidden lg:flex justify-center">
+                    <div class="relative">
+                        <div class="bg-slate-800 rounded-[3rem] p-3 shadow-2xl">
+                            <div class="bg-slate-900 rounded-[2.5rem] p-2 w-[280px]">
+                                <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-[2rem] overflow-hidden">
+                                    <div class="p-4">
+                                        <div class="flex justify-between items-center text-white/60 text-xs mb-4">
+                                            <span>9:41</span>
+                                            <div class="flex items-center gap-1"><i class="ph-fill ph-wifi-high"></i><i class="ph-fill ph-battery-full"></i></div>
+                                        </div>
+                                        <div class="flex items-center gap-3 mb-6">
+                                            <div class="w-10 h-10 rounded-xl bg-brand-primary flex items-center justify-center"><i class="ph-fill ph-plant text-xl text-slate-800"></i></div>
+                                            <div><p class="text-white font-bold text-sm">GardenGuard AI</p><p class="text-brand-primary text-xs">Online</p></div>
+                                        </div>
+                                        <div class="space-y-3">
+                                            <div class="flex justify-end"><div class="bg-brand-primary rounded-2xl rounded-tr-none px-3 py-2 max-w-[80%]"><div class="w-24 h-16 bg-white/20 rounded-lg flex items-center justify-center text-2xl mb-1">🍅</div><p class="text-slate-800 text-xs">Mi baja lehet?</p></div></div>
+                                            <div class="flex gap-2"><div class="w-6 h-6 rounded-full bg-brand-primary flex items-center justify-center"><i class="ph-fill ph-plant text-xs text-slate-800"></i></div><div class="bg-slate-700 rounded-2xl rounded-tl-none px-3 py-2 max-w-[85%]"><p class="text-white text-xs">🔍 <strong>Lisztharmat</strong> azonosítva!</p><p class="text-slate-300 text-xs mt-1">💊 Tejpermet ajánlott</p></div></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="absolute -left-12 top-1/4 bg-white rounded-2xl p-3 shadow-xl animate-float"><div class="flex items-center gap-2"><div class="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center text-xl">🔍</div><div><p class="font-bold text-slate-800 text-sm">500+</p><p class="text-xs text-slate-400">Betegség</p></div></div></div>
+                        <div class="absolute -right-8 bottom-1/3 bg-white rounded-2xl p-3 shadow-xl animate-float-slow"><div class="flex items-center gap-2"><div class="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center text-xl">⚡</div><div><p class="font-bold text-slate-800 text-sm">2 mp</p><p class="text-xs text-slate-400">Válasz</p></div></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- TRUST BADGES -->
+    <section class="py-6 px-4 bg-white border-y border-slate-100">
+        <div class="max-w-5xl mx-auto">
+            <div class="flex flex-wrap items-center justify-center gap-8 md:gap-12 opacity-70">
+                <div class="flex items-center gap-2 text-slate-500"><i class="ph-fill ph-shield-check text-xl text-brand-dark"></i><span class="font-medium text-sm">Biztonságos</span></div>
+                <div class="flex items-center gap-2 text-slate-500"><i class="ph-fill ph-cloud text-xl text-brand-dark"></i><span class="font-medium text-sm">Felhő alapú</span></div>
+                <div class="flex items-center gap-2 text-slate-500"><i class="ph-fill ph-device-mobile text-xl text-brand-dark"></i><span class="font-medium text-sm">Mobilbarát</span></div>
+                <div class="flex items-center gap-2 text-slate-500"><i class="ph-fill ph-sparkle text-xl text-brand-dark"></i><span class="font-medium text-sm">AI Powered</span></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FUNKCIÓK -->
+    <section id="features" class="py-20 px-4">
+        <div class="max-w-6xl mx-auto">
+            <div class="text-center mb-12">
+                <span class="inline-block px-4 py-1.5 bg-brand-muted text-brand-dark rounded-full text-sm font-bold mb-4">✨ Funkciók</span>
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800 mb-4">Minden, amire a kertedben szükséged van</h2>
+                <p class="text-slate-500 max-w-2xl mx-auto">A legmodernebb AI technológiával segítünk megőrizni növényeid egészségét.</p>
+            </div>
+            
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="feature-card bg-white rounded-2xl p-6 border border-slate-100 shadow-sm"><div class="w-14 h-14 bg-gradient-to-br from-emerald-400 to-brand-dark rounded-xl flex items-center justify-center text-white text-2xl mb-4 shadow-lg shadow-emerald-500/20"><i class="ph-fill ph-camera"></i></div><h3 class="text-lg font-bold text-slate-800 mb-2">Képfelismerés</h3><p class="text-slate-500 text-sm">Fotózd le a növényed és az AI azonnal felismeri a betegséget.</p></div>
+                <div class="feature-card bg-white rounded-2xl p-6 border border-slate-100 shadow-sm"><div class="w-14 h-14 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-xl flex items-center justify-center text-white text-2xl mb-4 shadow-lg shadow-blue-500/20"><i class="ph-fill ph-chat-circle-text"></i></div><h3 class="text-lg font-bold text-slate-800 mb-2">AI Tanácsadó</h3><p class="text-slate-500 text-sm">Kérdezz bármit és azonnal választ kapsz szakértői szinten.</p></div>
+                <div class="feature-card bg-white rounded-2xl p-6 border border-slate-100 shadow-sm"><div class="w-14 h-14 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center text-white text-2xl mb-4 shadow-lg shadow-amber-500/20"><i class="ph-fill ph-bell-ringing"></i></div><h3 class="text-lg font-bold text-slate-800 mb-2">Emlékeztetők</h3><p class="text-slate-500 text-sm">Soha ne felejts el öntözni! Személyre szabott értesítések.</p></div>
+                <div class="feature-card bg-white rounded-2xl p-6 border border-slate-100 shadow-sm"><div class="w-14 h-14 bg-gradient-to-br from-pink-400 to-rose-500 rounded-xl flex items-center justify-center text-white text-2xl mb-4 shadow-lg shadow-pink-500/20"><i class="ph-fill ph-potted-plant"></i></div><h3 class="text-lg font-bold text-slate-800 mb-2">Növénynapló</h3><p class="text-slate-500 text-sm">Kövesd nyomon növényeid fejlődését fotókkal.</p></div>
+                <div class="feature-card bg-white rounded-2xl p-6 border border-slate-100 shadow-sm"><div class="w-14 h-14 bg-gradient-to-br from-purple-400 to-violet-500 rounded-xl flex items-center justify-center text-white text-2xl mb-4 shadow-lg shadow-purple-500/20"><i class="ph-fill ph-book-open"></i></div><h3 class="text-lg font-bold text-slate-800 mb-2">Tudástár</h3><p class="text-slate-500 text-sm">Hatalmas adatbázis kártevőkről és kezelésekről.</p></div>
+                <div class="feature-card bg-white rounded-2xl p-6 border border-slate-100 shadow-sm"><div class="w-14 h-14 bg-gradient-to-br from-teal-400 to-cyan-500 rounded-xl flex items-center justify-center text-white text-2xl mb-4 shadow-lg shadow-teal-500/20"><i class="ph-fill ph-trophy"></i></div><h3 class="text-lg font-bold text-slate-800 mb-2">Gamifikáció</h3><p class="text-slate-500 text-sm">Gyűjts XP-t és jelvényeket a kertészkedésért!</p></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="py-16 px-4 bg-slate-800">
+        <div class="max-w-4xl mx-auto text-center">
+            <h2 class="text-3xl md:text-4xl font-bold text-white mb-4">Kezdd el még ma! 🌱</h2>
+            <p class="text-slate-300 mb-8 max-w-xl mx-auto">Regisztrálj ingyen és használd az AI-t a növényeid egészségének megőrzéséhez.</p>
+            <a href="app.html" class="inline-flex items-center gap-2 bg-brand-primary text-slate-800 text-lg px-8 py-4 rounded-2xl font-bold hover:bg-brand-hover transition shadow-xl"><i class="ph-fill ph-rocket-launch"></i>Ingyenes regisztráció</a>
+        </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="py-20 px-4">
+        <div class="max-w-3xl mx-auto">
+            <div class="text-center mb-12">
+                <span class="inline-block px-4 py-1.5 bg-slate-100 text-slate-600 rounded-full text-sm font-bold mb-4">❓ Gyakori kérdések</span>
+                <h2 class="text-3xl font-bold text-slate-800 mb-4">Kérdésed van?</h2>
+            </div>
+            <div class="space-y-3">
+                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden"><button onclick="toggleFaq(this)" class="w-full flex items-center justify-between p-5 text-left"><span class="font-bold text-slate-800">Mennyibe kerül az app?</span><i class="ph ph-caret-down text-slate-400 transition-transform"></i></button><div class="faq-answer hidden px-5 pb-5 text-slate-500 text-sm">Az alap funkciók (napi 5 AI kérdés, növénynapló) <strong>örökre ingyenesek</strong>. A Pro verzió korlátlan kérdéssel extra funkciókkal elérhető.</div></div>
+                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden"><button onclick="toggleFaq(this)" class="w-full flex items-center justify-between p-5 text-left"><span class="font-bold text-slate-800">Milyen növényeket ismer fel?</span><i class="ph ph-caret-down text-slate-400 transition-transform"></i></button><div class="faq-answer hidden px-5 pb-5 text-slate-500 text-sm">Szinte bármilyet! Kerti növények, zöldségek, gyümölcsfák, szobanövények - az AI folyamatosan tanul.</div></div>
+                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden"><button onclick="toggleFaq(this)" class="w-full flex items-center justify-between p-5 text-left"><span class="font-bold text-slate-800">Biztonságban vannak az adataim?</span><i class="ph ph-caret-down text-slate-400 transition-transform"></i></button><div class="faq-answer hidden px-5 pb-5 text-slate-500 text-sm">Igen! Titkosított adattárolás, a képeidet nem adjuk tovább senkinek.</div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="bg-slate-900 text-slate-400 py-10 px-4">
+        <div class="max-w-5xl mx-auto">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-6 mb-6">
+                <div class="flex items-center gap-2"><div class="w-10 h-10 rounded-xl bg-brand-muted flex items-center justify-center"><i class="ph-fill ph-plant text-xl text-brand-dark"></i></div><span class="font-bold text-lg text-white">GardenGuard AI</span></div>
+                <div class="flex gap-6 text-sm"><a href="app.html" class="hover:text-white transition">Belépés</a><a href="#features" class="hover:text-white transition">Funkciók</a><a href="#faq" class="hover:text-white transition">GYIK</a></div>
+            </div>
+            <div class="text-center text-sm border-t border-slate-800 pt-6"><p>© 2025 GardenGuard AI. Minden jog fenntartva.</p><p class="mt-1 text-slate-500">Made with 💚 in Hungary</p></div>
+        </div>
+    </footer>
+
+    <!-- CHAT WIDGET -->
+    <div id="chat-widget" class="chat-widget minimized fixed bottom-4 right-4 w-[360px] h-[480px] bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 flex flex-col overflow-hidden">
+        <div class="chat-toggle-icon absolute inset-0 bg-brand-primary rounded-full flex items-center justify-center cursor-pointer hover:bg-brand-hover transition shadow-xl shadow-emerald-500/30" onclick="toggleChatWidget()">
+            <i class="ph-fill ph-chat-circle-text text-slate-700 text-2xl"></i>
+            <span class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center" id="chat-badge">5</span>
+        </div>
+        <div class="chat-content flex flex-col h-full">
+            <div class="bg-brand-primary p-4 flex items-center justify-between">
+                <div class="flex items-center gap-3"><div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><i class="ph-fill ph-plant text-slate-700 text-lg"></i></div><div><p class="text-slate-700 font-bold text-sm">GardenGuard AI</p><p class="text-slate-600 text-xs">Próbáld ki!</p></div></div>
+                <button onclick="toggleChatWidget()" class="w-8 h-8 rounded-lg bg-white/20 hover:bg-white/30 flex items-center justify-center text-slate-700 transition"><i class="ph-bold ph-minus"></i></button>
+            </div>
+            <div class="bg-amber-50 px-4 py-2 flex items-center justify-between text-xs"><span class="text-amber-700"><i class="ph-fill ph-chat-circle mr-1"></i><span id="remaining-questions">5</span>/5 kérdés ma</span><a href="app.html" class="text-brand-dark font-semibold hover:underline">Regisztrálj többért →</a></div>
+            <div id="chat-messages" class="flex-grow overflow-y-auto p-4 space-y-3 custom-scroll"><div class="flex gap-2"><div class="w-7 h-7 rounded-full bg-brand-primary flex items-center justify-center flex-shrink-0"><i class="ph-fill ph-plant text-xs text-slate-700"></i></div><div class="bg-slate-100 rounded-2xl rounded-tl-none px-3 py-2 max-w-[80%]"><p class="text-sm text-slate-700">Szia! 🌱 Kérdezz bármit a növényeidről!</p></div></div></div>
+            <div class="p-3 border-t border-slate-100"><form onsubmit="handleWidgetChat(event)" class="flex gap-2"><input type="text" id="widget-input" placeholder="Pl: Miért sárgul a levelem?" class="flex-grow px-3 py-2.5 rounded-xl border border-slate-200 focus:border-brand-primary outline-none text-sm"><button type="submit" class="w-10 h-10 bg-brand-primary rounded-xl flex items-center justify-center text-slate-700 hover:bg-brand-hover transition"><i class="ph-bold ph-paper-plane-right"></i></button></form></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = window.location.hostname === 'localhost' ? 'http://localhost:3000/api' : '/api';
+        let widgetQuestions = parseInt(localStorage.getItem('widgetQuestions') || '0');
+        let deferredPrompt = null;
+        
+        document.addEventListener('DOMContentLoaded', () => { checkDailyReset(); updateWidgetLimit(); initPWA(); });
+        
+        function initPWA() {
+            if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(r => console.log('✅ SW')).catch(e => console.log('SW err'));
+            window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; document.getElementById('pwa-install-banner').classList.remove('hidden'); document.getElementById('nav-install-btn').classList.remove('hidden'); document.getElementById('nav-install-btn').classList.add('flex'); });
+            const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+            if (isIOS && !isStandalone) { document.getElementById('nav-install-btn').classList.remove('hidden'); document.getElementById('nav-install-btn').classList.add('flex'); }
+            window.addEventListener('appinstalled', () => { document.getElementById('pwa-install-banner').classList.add('hidden'); });
+        }
+        
+        async function installPWA() { if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; } else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById('ios-install-guide').classList.remove('hidden'); dismissInstallBanner(); }
+        function dismissInstallBanner() { document.getElementById('pwa-install-banner').classList.add('hidden'); }
+        function showInstallOptions() { if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById('ios-install-guide').classList.remove('hidden'); else if (deferredPrompt) installPWA(); else alert('Már telepítve vagy nem támogatott.'); }
+        function closeIOSGuide() { document.getElementById('ios-install-guide').classList.add('hidden'); }
+        function toggleFaq(btn) { const a = btn.nextElementSibling, i = btn.querySelector('i'); a.classList.toggle('hidden'); i.style.transform = a.classList.contains('hidden') ? '' : 'rotate(180deg)'; }
+        function toggleChatWidget() { document.getElementById('chat-widget').classList.toggle('minimized'); }
+        function checkDailyReset() { const d = localStorage.getItem('widgetDate'), t = new Date().toDateString(); if (d !== t) { widgetQuestions = 0; localStorage.setItem('widgetQuestions', '0'); localStorage.setItem('widgetDate', t); } }
+        function updateWidgetLimit() { const r = Math.max(0, 5 - widgetQuestions); document.getElementById('remaining-questions').textContent = r; document.getElementById('chat-badge').textContent = r; if (r === 0) { document.getElementById('widget-input').disabled = true; document.getElementById('widget-input').placeholder = 'Napi limit...'; } }
+        async function handleWidgetChat(e) { e.preventDefault(); const i = document.getElementById('widget-input'), m = i.value.trim(); if (!m || widgetQuestions >= 5) return; appendWidgetMessage('user', m); i.value = ''; showWidgetTyping(); try { const r = await fetch(`${API_URL}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: m, model: 'virag' }) }), d = await r.json(); removeWidgetTyping(); appendWidgetMessage('ai', d.reply); widgetQuestions++; localStorage.setItem('widgetQuestions', widgetQuestions.toString()); updateWidgetLimit(); } catch (err) { removeWidgetTyping(); appendWidgetMessage('ai', 'Hiba. Próbáld újra!'); } }
+        function appendWidgetMessage(s, t) { const c = document.getElementById('chat-messages'); c.innerHTML += s === 'user' ? `<div class="flex justify-end"><div class="bg-brand-primary rounded-2xl rounded-tr-none px-3 py-2 max-w-[80%]"><p class="text-sm text-slate-700">${t}</p></div></div>` : `<div class="flex gap-2"><div class="w-7 h-7 rounded-full bg-brand-primary flex items-center justify-center flex-shrink-0"><i class="ph-fill ph-plant text-xs text-slate-700"></i></div><div class="bg-slate-100 rounded-2xl rounded-tl-none px-3 py-2 max-w-[80%]"><p class="text-sm text-slate-700">${t}</p></div></div>`; c.scrollTop = c.scrollHeight; }
+        function showWidgetTyping() { document.getElementById('chat-messages').innerHTML += `<div id="widget-typing" class="flex gap-2"><div class="w-7 h-7 rounded-full bg-brand-primary flex items-center justify-center flex-shrink-0"><i class="ph-fill ph-plant text-xs text-slate-700"></i></div><div class="bg-slate-100 rounded-2xl rounded-tl-none px-3 py-2"><div class="flex gap-1"><div class="w-2 h-2 bg-slate-400 rounded-full typing-dot"></div><div class="w-2 h-2 bg-slate-400 rounded-full typing-dot"></div><div class="w-2 h-2 bg-slate-400 rounded-full typing-dot"></div></div></div></div>`; }
+        function removeWidgetTyping() { document.getElementById('widget-typing')?.remove(); }
+    </script>
+</body>
+</html>
